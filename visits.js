@@ -167,11 +167,11 @@ const visits=(()=>{
   home.hidden=true;game.hidden=false
   document.body.classList.add('playing')
   state=decor.sample();state.decor.snowAt=null
-  game.innerHTML='<article id="visit-demo"><div class="kicker"><i>✦</i> Примерка</div>'+
+  game.innerHTML='<article id="visit-demo">'+
    '<h2>Где Дед Мороз?</h2><p>Здесь он появляется каждые несколько секунд. Выбери сцену, чтобы повторить её.</p>'+
    '<div class="visits-list">'+[[3,'В лесу','3–5'],[6,'У края экрана','6'],[7,'За ёлкой','7']].map(([n,name,label])=>
     '<button data-visit="'+n+'" aria-pressed="false"><span>'+label+'</span>'+name+'</button>').join('')+
-   '</div><a class="primary" href="?preview=finale">Посмотреть салют →</a><a class="link" href="?preview=tree">К украшениям</a></article>'
+   '</div><a class="primary" href="?preview=finale">Посмотреть салют</a><a class="link" href="?preview=tree">К украшениям</a></article>'
   game.querySelectorAll('[data-visit]').forEach(btn=>btn.onclick=async()=>{
    task=+btn.dataset.visit
    if(!image.naturalWidth)await image.decode().catch(()=>{})

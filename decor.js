@@ -77,7 +77,6 @@ const decor = (() => {
   d.version=4
  }
  function fill(s){
-  if(score(s)<6)return
   const items=s.decor.items
   const free=new Set(points.map((_,at)=>at))
   for(const item of items)if(item.at!==null)free.delete(item.at)
