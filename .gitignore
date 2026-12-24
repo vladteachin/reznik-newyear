@@ -1,0 +1,14 @@
+.vercel
+.env*
+
+# Local tooling, private configuration and exports
+node_modules/
+*.log
+*.pem
+*.key
+*.pfx
+*.csv
+*.xlsx
+*.xls
+.DS_Store
+Thumbs.db
