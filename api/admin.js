@@ -67,10 +67,12 @@ module.exports = async function admin(req,res) {
     res.statusCode=303;
     res.end();
   }
-  const config=(process.env.HNC_TEACHER_AUTH||'').trim();
-  if (!/^v1:[a-f0-9]{32}:[a-f0-9]{64}:[a-f0-9]{64}$/.test(config))
+  // Подходит любой из двух паролей: новый (NY_) или заданный раньше (HNC_).
+  const configs=[process.env.NY_TEACHER_AUTH,process.env.HNC_TEACHER_AUTH].map(v=>(v||'').trim())
+    .filter(v=>/^v1:[a-f0-9]{32}:[a-f0-9]{64}:[a-f0-9]{64}$/.test(v)).map(v=>v.split(':'));
+  if (!configs.length)
     return page(503,loginPage('Вход временно недоступен. Попробуйте позже.',true));
-  const [,salt,digest,key]=config.split(':');
+  const key=configs[0][3];
   if (req.method==='POST') {
     const origin=req.headers.origin;
     const host=req.headers.host;
@@ -86,8 +88,12 @@ module.exports = async function admin(req,res) {
       res.setHeader('Retry-After','60');
       return page(429,loginPage('Слишком много попыток. Попробуйте через минуту.'));
     }
-    const hash=await derive(form.password,Buffer.from(salt,'hex'),600000,32,'sha256');
-    if (!timingSafeEqual(hash,Buffer.from(digest,'hex'))) return page(401,loginPage('Неверный пароль. Попробуйте ещё раз.'));
+    let good=false;
+    for (const [,salt,digest] of configs) {
+      const hash=await derive(form.password,Buffer.from(salt,'hex'),600000,32,'sha256');
+      if (timingSafeEqual(hash,Buffer.from(digest,'hex'))) good=true;
+    }
+    if (!good) return page(401,loginPage('Неверный пароль. Попробуйте ещё раз.'));
     attempts.delete(ip);
     const payload=(Date.now()+ttl*1000)+'.'+randomBytes(16).toString('hex');
     return redirect(payload+'.'+signature(payload,key),ttl);

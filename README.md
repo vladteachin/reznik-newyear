@@ -53,4 +53,4 @@ node dev/build.mjs
 
 ## Настройки Vercel
 
-`NY_SUPABASE_URL`, `NY_SUPABASE_KEY`, `NY_SERVER_KEY`, `HNC_TEACHER_AUTH`. Значения в код не пишем.
+`NY_SUPABASE_URL`, `NY_SUPABASE_KEY`, `NY_SERVER_KEY`, `NY_TEACHER_AUTH`, `HNC_TEACHER_AUTH` (прежний пароль админки, тоже действует). Значения в код не пишем.
