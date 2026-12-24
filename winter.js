@@ -2,15 +2,10 @@
 const winter = (() => {
  const scene=document.querySelector('#scene'),air=document.querySelector('#air')
  const c=scene.getContext('2d'),fx=air.getContext('2d')
- const quality=document.querySelector('#quality'),pref='reznik.ny27.graphics'
- const modes={
-  high:{density:0.19,pixelRatio:2,fps:60,rays:42},
-  standard:{density:0.10,pixelRatio:1.5,fps:30,rays:24},
-  lite:{density:0,pixelRatio:1,fps:24,rays:12}
- }
- try{const saved=localStorage.getItem(pref);if(Object.hasOwn(modes,saved))quality.value=saved}catch{}
+ // Одна графика для всех: снег, 30 кадров и чёткость, которую тянут школьные ноутбуки.
+ const mode={density:0.10,pixelRatio:1.5,fps:30,rays:24}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
- let mode=modes[quality.value],level=7,playing=false,ready=false,w=0,h=0,scale,x0,y0
+ let level=7,playing=false,ready=false,w=0,h=0,scale,x0,y0
  let flakes=[],lamps=[],start=null,frame=0,last=0,visible=true
  let look=null,editing=false,extrasRequested=false
  let manualReplay=false
@@ -22,7 +17,7 @@ const winter = (() => {
   img.onerror=()=>{console.warn('Не загрузилась графика',name);resolve()}
   img.src='art/'+name+'.webp'
  })
- const loaded=['village','tree','toys'].map(loadImage)
+ const loaded=['village','tree','toys','mandarin'].map(loadImage)
  // Ограничивающие прямоугольники внутри общего атласа.
  const sprites={
   red:[101,50,268,355],teal:[493,50,273,356],gold:[881,50,277,357],
@@ -56,6 +51,42 @@ const winter = (() => {
  }
  function box(x,y,a,b,col){c.fillStyle=col;c.fillRect(x,y,a,b)}
  function spark(x,y,s,col){local(x,y,()=>path('M0 -1Q.08 -.08 .72 0Q.08 .08 0 1Q-.08 .08 -.72 0Q-.08 -.08 0 -1',col),s)}
+ // Safari не умеет фильтры на холсте, поэтому там перекрашиваем картинку сами.
+ const nativeFilter='filter' in c,painted=new Map()
+ function recolor(atlas,src,filter){
+  const id=src.join()+filter
+  if(painted.has(id))return painted.get(id)
+  const sheet=document.createElement('canvas')
+  sheet.width=src[2];sheet.height=src[3]
+  const p=sheet.getContext('2d')
+  p.drawImage(atlas,...src,0,0,src[2],src[3])
+  const pixels=p.getImageData(0,0,src[2],src[3]),d=pixels.data
+  const rgb=[.213,.715,.072]
+  const steps=[...filter.matchAll(/([a-z-]+)\(([\d.]+)(?:deg)?\)/g)].map(([,kind,raw])=>{
+   const v=+raw
+   if(kind==='brightness')return [v,0,0,0,v,0,0,0,v]
+   if(kind==='saturate'||kind==='grayscale'){
+    const k=kind==='saturate'?v:1-Math.min(1,v)
+    return [0,1,2].flatMap(i=>rgb.map((q,j)=>q*(1-k)+(i===j?k:0)))
+   }
+   if(kind==='sepia'){
+    const k=Math.min(1,v)
+    return [.393,.769,.189,.349,.686,.168,.272,.534,.131].map((q,i)=>q*k+(i%4===0?1-k:0))
+   }
+   const a=v*Math.PI/180,cos=Math.cos(a),sin=Math.sin(a)
+   const turn=[-.213,-.715,.928,.143,.14,-.283,-.787,.715,.072]
+   return [0,1,2].flatMap(i=>rgb.map((q,j)=>q+cos*((i===j?1:0)-q)+sin*turn[i*3+j]))
+  })
+  const fit=x=>x<0?0:x>255?255:x
+  for(let i=0;i<d.length;i+=4){
+   if(!d[i+3])continue
+   let r=d[i],e=d[i+1],b=d[i+2]
+   for(const m of steps)[r,e,b]=[fit(m[0]*r+m[1]*e+m[2]*b),fit(m[3]*r+m[4]*e+m[5]*b),fit(m[6]*r+m[7]*e+m[8]*b)]
+   d[i]=r;d[i+1]=e;d[i+2]=b
+  }
+  p.putImageData(pixels,0,0);painted.set(id,sheet)
+  return sheet
+ }
  function sprite(name,x,y,width,tilt=0,filter='none'){
   const atlas=sprites[name]?images.toys:images.extras
   if(!atlas)return
@@ -64,8 +95,8 @@ const winter = (() => {
    c.rotate(tilt)
    c.shadowColor='#080c11bb';c.shadowBlur=14*unit
    c.shadowOffsetX=6*unit;c.shadowOffsetY=14*unit
-   c.filter=filter
-   c.drawImage(atlas,...src,-width/2,0,width,height)
+   if(filter!=='none'&&!nativeFilter)c.drawImage(recolor(atlas,src,filter),-width/2,0,width,height)
+   else{c.filter=filter;c.drawImage(atlas,...src,-width/2,0,width,height)}
   })
  }
  function hang(name,x,branchY,y,width,tilt=0,filter='none',inset=0,motion=false){
@@ -128,6 +159,16 @@ const winter = (() => {
   for(const i of [0,2,1]){
    const box=decor.boxes[decor.gifts[style][i]]
    sprite(box.src,...decor.giftPlaces[i],box.filter)
+  }
+ }
+ // Мандарины за календарь и за задачи из добавки лежат на снегу перед подарками.
+ const heap=[[455,1322],[722,1330],[590,1352],[330,1342],[852,1346],[655,1372],[520,1374],[205,1322],[975,1326],[398,1372],[790,1378],[270,1368],[915,1374],[590,1392],[130,1350],[1050,1350],[1120,1330],[60,1330],[180,1390],[1010,1392],[340,1398],[860,1398],[460,1398],[720,1400],[1090,1384],[100,1388]]
+ function harvest(){
+  if(typeof calendar==='undefined'||!images.mandarin)return
+  const n=calendar.mandarins(),img=images.mandarin,size=88
+  for(const [x,y] of heap.slice(0,n).sort((a,b)=>a[1]-b[1])){
+   local(x,y+size*.36,()=>{c.scale(1,.22);glow(0,0,58,'#061430d0')})
+   c.drawImage(img,x-size/2,y-size/2,size,size*img.height/img.width)
   }
  }
  function decoratedTree(){
@@ -194,7 +235,7 @@ const winter = (() => {
    scale=Math.min(w*(mobile ? .95 : .578)/(hasSnow?2440:2010),(bottom-top)*.755/1380)
    const center=w*(mobile ? .5 : .695)+(hasSnow?(look.snowAt===0?-49:49):330)*scale
    x0=center-586*scale;y0=bottom-1295*scale
-   local(x0,y0,tree,scale)
+   local(x0,y0,()=>{tree();harvest()},scale)
    finale.layout(w,h,look,scale,center,bottom,top)
    return
   }
@@ -212,7 +253,7 @@ const winter = (() => {
    box(0,0,w,h,'#071730')
    if(images.village)c.drawImage(images.village,bx,0,bw,h)
   }
-  local(x0,y0,tree,scale)
+  local(x0,y0,()=>{tree();harvest()},scale)
   moving=null
   if(editing&&updateTargets)studio.targets()
  }
@@ -240,7 +281,7 @@ const winter = (() => {
  }
  function animate(t){
   frame=0
-  const fps=ending&&start!==null&&finale.flying&&elapsed<finale.approachEnd&&mode===modes.standard?60:mode.fps
+  const fps=ending&&start!==null&&finale.flying&&elapsed<finale.approachEnd?60:mode.fps
   if(t-last>=1000/fps-1){
    const dt=Math.min(.09,(t-last)/1000);last=t
    fx.clearRect(0,0,w,h)
@@ -250,7 +291,7 @@ const winter = (() => {
     f.x=(w+f.x+dt*f.r*(Math.sin(t/1450+f.a*5)*11+wind*62))%w
     dot(f.x,f.y,f.r,'rgba(248,252,255,'+f.a+')',f.r,fx)
    }
-   if(flakes.length)for(let i=0;i<lamps.length;i+=mode===modes.high?1:3){
+   if(flakes.length)for(let i=0;i<lamps.length;i+=3){
     const [x,y,color]=lamps[i]
     fx.globalAlpha=.5+.46*Math.sin(t/550+i*7)
     glow(x,y,53*scale,color+'77',fx);fx.globalAlpha=1
@@ -274,18 +315,13 @@ const winter = (() => {
   }
   schedule()
  }
- quality.onchange=()=>{
-  mode=modes[quality.value]
-  try{localStorage.setItem(pref,quality.value)}catch{}
-  resize()
- }
  document.addEventListener('visibilitychange',restart)
  reduced.addEventListener('change',restart)
  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;restart()}).observe(scene)
  new ResizeObserver(resize).observe(scene)
  Promise.all(loaded).then(()=>{ready=true;resize()})
  return {icon,
-  move(item){if(!reduced.matches&&mode!==modes.lite)moving=item},
+  move(item){if(!reduced.matches)moving=item},
   position(x,y){return [x0+x*scale,y0+y*scale,scale]},
   show(n,design=null,open=false,still=false,replay=false){
   visits.observe()

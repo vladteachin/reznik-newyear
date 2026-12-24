@@ -1,7 +1,7 @@
 const $=q=>document.querySelector(q)
-const home=$('#home'),game=$('#game'),student=$('#student'),rules=$('#rules')
+const home=$('#home'),game=$('#game'),student=$('#student'),rules=$('#rules'),levelScreen=$('#levels')
 let player,state,audio,muted=true
-const rewards=['Зажглась гирлянда! У тебя первые две игрушки.','Открылись ещё три игрушки.','Ещё две игрушки для твоей ёлки!','Добавились три игрушки.','Две игрушки и снеговик! Поставь его слева или справа.','Теперь хватит игрушек на все 14 мест! Под ёлкой три подарка. Расставь их как хочешь.','Звезда зажглась! Можно выбрать другую верхушку.']
+const rewards=['Гирлянда зажглась, и вот первые две игрушки.','Держи ещё три игрушки.','Ещё две игрушки. Куда повесишь?','Плюс три игрушки.','Пришёл снеговик и принёс две игрушки.','Под ёлкой появились подарки. Игрушек теперь хватит на все ветки.']
 const lock='<svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg>'
 function chime(n){
  if(muted)return
@@ -24,51 +24,103 @@ $('#help').onclick=()=>rules.showModal()
 $('#ok').onclick=$('#close').onclick=()=>rules.close()
 function persist(active=true){
  state.active=active;state.last=Date.now()
- localStorage.setItem(key(player.id),JSON.stringify(state))
+ store.set(key(player.id),JSON.stringify(state))
+}
+const views=[home,levelScreen,game]
+function view(active){
+ for(const el of views)el.hidden=el!==active
+ document.body.classList.toggle('playing',active===game)
+ document.body.classList.toggle('choosing',active===levelScreen)
+ window.scrollTo(0,0)
 }
 function leave(){
  if(player)persist(false)
  player=null;sessionStorage.removeItem('ny-player')
- document.body.classList.remove('playing','celebrating');home.hidden=false;game.hidden=true;winter.show(7)
- student.value='';$('#warning').textContent='';window.scrollTo(0,0)
+ document.body.classList.remove('celebrating');view(home);winter.show(7)
+ $('#warning').textContent=''
 }
 function enter(p){
- player=p;state=read(p.id);decor.init(state)
- sessionStorage.setItem('ny-player',p.id)
- document.body.classList.add('playing');home.hidden=true;game.hidden=false
+ player=p;state=read(p.id);decor.init(state);drafts=parse(draftKey(),{});sync(p)
+ sessionStorage.setItem('ny-player',JSON.stringify({name:p.name,level:p.level,group:p.group}))
+ document.body.classList.remove('celebrating');view(game)
  persist();render();window.scrollTo(0,0)
 }
-function normalize(name){return name.trim().replace(/\s+/g,' ').toLowerCase().replaceAll('ё','е')}
+let drafts={}
+const draftKey=()=>'reznik.ny27.draft.'+player.id
+const draft=id=>drafts[id]||(drafts[id]={code:'',answer:''})
+const saveDrafts=()=>store.set(draftKey(),JSON.stringify(drafts))
+// Подтягиваем из базы уже решённое: пригодится, если браузер забыл прогресс.
+async function sync(p){
+ try{
+  const {solved}=await api('hello',p.name,{name:p.name,group:p.group})
+  if(player!==p)return
+  let changed=false
+  p.set.forEach((id,i)=>{if(solved.includes(id)&&!isDone(state,i)){markDone(state,i);changed=true}})
+  if(changed){persist();render(false)}
+ }catch{}
+}
+const ping=()=>{if(player&&!document.hidden)api('ping',player.name,{level:player.level,task:player.set[state.current]}).catch(()=>{})}
+setInterval(ping,20000)
+const esc=v=>String(v).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')
+async function openSolution(i){
+ const box=$('#solution'),id=player.set[i]
+ box.innerHTML='<button class="round shut" aria-label="Закрыть">×</button><h2>Разбор</h2><p>Достаю из мешка…</p>'
+ box.querySelector('.shut').onclick=()=>box.close();box.showModal()
+ try{
+  const parts=await api('solution',player.name,{task:id})
+  if(!parts)throw Error('early')
+  box.querySelector('p').outerHTML=parts.map(p=>p.code?'<pre>'+esc(p.code)+'</pre>':p.img?'<img src="'+esc(p.img)+'" alt="'+esc(p.alt||'')+'" loading="lazy">':'<p>'+esc(p.text)+'</p>').join('')
+ }catch{box.querySelector('p').textContent='Разбор не загрузился. Проверь интернет и открой ещё раз.'}
+}
+const visitorName=()=>{const n=store.get('reznik.ny27.name')||'';return validName(n)?n:''}
+student.value=visitorName()
+$('#group').value=store.get('reznik.ny27.group')||''
+window.extraWins=()=>player?state.more.filter(Boolean).length:0
+function choose(name,group){
+ if(player)persist(false)
+ player=null;sessionStorage.removeItem('ny-player')
+ document.body.classList.remove('celebrating')
+ levelScreen.innerHTML='<div class="row"><h2 tabindex="-1">'+firstName(name)+', выбирай погоду</h2><button class="link" id="rename">Сменить имя или группу</button></div><div class="weather">'+
+  levels.map(l=>{
+   const n=score(read(makePlayer(name,l.key,group).id))
+   return '<button data-level="'+l.key+'"><img src="art/level-'+l.key+'.webp" alt=""><span><b>'+l.title+'</b>'+l.about+(n===7?'<i>Ёлка наряжена</i>':n?'<i>Ёлка тебя ждёт</i>':'')+'</span></button>'
+  }).join('')+'</div>'
+ $('#rename').onclick=leave
+ levelScreen.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>enter(makePlayer(name,b.dataset.level,group)))
+ view(levelScreen);winter.show(7);levelScreen.querySelector('h2').focus({preventScroll:true})
+}
 $('#login').onsubmit=e=>{
  e.preventDefault()
- const str=normalize(student.value),matches=demo.filter(p=>[p.name,p.name.split(' ')[0],p.name.split(' ').reverse().join(' ')].map(normalize).includes(str))
- if(matches.length===1)enter(matches[0])
- else $('#warning').textContent='В демоверсии доступны два имени. Выбери одно под кнопкой.'
+ const name=student.value.trim().replace(/\s+/g,' ')
+ if(!validName(name)){$('#warning').textContent='Напиши имя и фамилию буквами, например «Маша Иванова».';return}
+ const group=cleanGroup($('#group').value)
+ if(!validGroup(group)){$('#warning').textContent='Укажи номер своей группы.';$('#group').focus();return}
+ store.set('reznik.ny27.name',name);store.set('reznik.ny27.group',group);choose(name,group)
 }
-student.oninput=()=>$('#warning').textContent=''
-document.querySelectorAll('[data-demo]').forEach(b=>b.onclick=()=>enter(demo[b.dataset.demo]))
-function pick(i){state.current=i;persist();render()}
+student.oninput=$('#group').oninput=()=>$('#warning').textContent=''
+$('#toCalendar').onclick=()=>calendar.open(()=>winter.show(7))
 // В примерке используется отдельное состояние без записи в профиль.
 function celebrate(preview=false,still=false){
  document.body.classList.add('celebrating')
  const ornaments=state.decor.items.filter(item=>item.at!==null)
- const detail=ornaments.some(t=>t.kind==='cookie')?'Мне даже пряничный человечек подмигнул!':
-  ornaments.some(t=>t.kind==='bells')?'Звон твоих бубенцов я услышал ещё в лесу.':
-  state.decor.snowAt!=null?'И снеговик уже встречает гостей!':'Я ещё из леса увидел, как сияет её верхушка.'
+ const detail=ornaments.some(t=>t.kind==='cookie')?'Пряничный человечек мне даже подмигнул.':
+  ornaments.some(t=>t.kind==='bells')?'Твои бубенцы я ещё из леса услышал.':
+  state.decor.snowAt!=null?'Снеговик встретил меня как родного.':'Верхушку видно аж из леса.'
  const ending=preview?
-  '<button id="toStudio" class="link">К примерке →</button>':
-  '<button class="link" id="decorate">Мои украшения</button>'
+  '<button id="toStudio" class="link">К примерке</button>':
+  '<button class="link" id="decorate">Перевесить игрушки</button>'
+ const next=preview?null:levels[levels.findIndex(l=>l.key===player.level)+1]
  const links=preview?'<a href="./">На главную</a>':
-  '<button id="review">К заданиям</button><button id="leave">Сменить игрока</button><button id="again">Начать заново</button>'
+  (next?'<button id="harder">Попробовать «'+next.title+'»</button>':'')+'<button id="openCalendar">Прогнозы на ЕГЭ</button><button id="review">'+(nextTask(state)<0?'К задачам':'Решать дальше')+'</button><button id="again">Начать заново</button>'
+ const greeting=Date.now()<new Date(2027,0,1).getTime()?'С наступающим':'С Новым годом'
  game.innerHTML='<article class="letter" aria-labelledby="salutation">'+
-  '<div class="kicker"><i>✦</i> Все 7 задач решены</div>'+
-  '<h2 id="salutation" tabindex="-1">С наступающим,<br><em></em></h2>'+
-  '<p>Молодец! Все задачи тебе по плечу, а ёлка получилась на загляденье! '+detail+'</p>'+
-  '<p>Пусть в новом году сбудется твоя заветная мечта. Желаю тебе уверенности на экзаменах и отличных баллов на ЕГЭ!</p>'+
-  '<div class="signature">Твой Дед Мороз <span>✧</span></div>'+
-  '<div class="encore"><button id="replay" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.4 7.1M3 4v7h7"/></svg>Повторить финал</button>'+ending+'</div>'+
+  '<h2 id="salutation" tabindex="-1">'+greeting+',<br><em></em></h2>'+
+  '<p>Ну и ёлка у тебя! '+detail+'</p>'+
+  '<p>Пусть летом на экзамене будет так же: читаешь условие и уже знаешь, с чего начать. А пока отдыхай, каникулы всё-таки.</p>'+
+  '<div class="signature">Дед Мороз</div>'+
+  '<div class="encore"><button id="replay" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.4 7.1M3 4v7h7"/></svg>Ещё раз салют</button>'+ending+'</div>'+
   '<div class="afterword">'+links+'</div></article>'
- $('#salutation em').textContent=(preview?demo[0]:player).name.trim().split(/\s+/)[0]+'!'
+ $('#salutation em').textContent=(preview?{name:'Анна'}:player).name.trim().split(/\s+/)[0]+'!'
  const show=(rest=false,replay=false)=>{
   window.scrollTo(0,0)
   winter.show(7,state.decor,false,rest,replay)
@@ -78,9 +130,10 @@ function celebrate(preview=false,still=false){
  if(preview)$('#toStudio').onclick=()=>studio.tryAll(true)
  else{
   $('#decorate').onclick=()=>studio.open(7)
-  $('#review').onclick=()=>{render(false,false);window.scrollTo(0,0)}
-  $('#leave').onclick=leave
-  $('#again').onclick=()=>{if(confirm('Начать заново? Текущий результат этого демоигрока будет сброшен.')){localStorage.removeItem(key(player.id));enter(player)}}
+  $('#review').onclick=()=>{const k=nextTask(state);if(k>=0)state.current=k;persist();render(false,false);window.scrollTo(0,0)}
+  if(next)$('#harder').onclick=()=>enter(makePlayer(player.name,next.key,player.group))
+  $('#openCalendar').onclick=()=>calendar.open(()=>celebrate(false,true))
+  $('#again').onclick=()=>{if(confirm('Снять игрушки и начать заново? Решения этого уровня сотрутся.')){store.remove(key(player.id));enter(player)}}
  }
  if(preview&&previewMode==='entrance'){
   const paths=[['tree','Из-за ёлки'],['forest','Из леса'],['magic','Снежный вихрь'],['sleigh','На санях']]
@@ -90,8 +143,7 @@ function celebrate(preview=false,still=false){
   buttons.setAttribute('role','group')
   buttons.setAttribute('aria-label','Выход Деда Мороза')
   $('.letter').classList.add('audition')
-  $('.letter .kicker').textContent='Выход Деда Мороза'
-  $('.letter .kicker').after(buttons)
+  $('.letter h2').before(buttons)
   const snow=document.createElement('label')
   snow.className='snow-side'
   snow.textContent='Снеговик'
@@ -130,59 +182,135 @@ function celebrate(preview=false,still=false){
   }
   select(paths.find(([name])=>name===query.get('way'))?.[0]||'tree')
   $('#replay').lastChild.textContent=matchMedia('(prefers-reduced-motion: reduce)').matches?'Показать выход':'Повторить выход'
-  $('#toStudio').replaceWith(Object.assign(document.createElement('a'),{href:'?preview=finale',className:'link',textContent:'Текущий финал →'}))
+  $('#toStudio').replaceWith(Object.assign(document.createElement('a'),{href:'?preview=finale',className:'link',textContent:'Обычный финал'}))
  }
+ if(!preview)finale.choose({easy:'',mid:'tree',hard:'sleigh'}[player.level])
  show(still)
  if(!still)$('#salutation').focus({preventScroll:true})
 }
 function render(won=false,finish=score(state)===7){
  if(finish)return celebrate()
  document.body.classList.remove('celebrating')
- const n=score(state),i=state.current,done=state.solved[i]
- const [num,title,prompt,hint]=bank[player.set[i]]
- const tabs=state.solved.map((v,k)=>'<button data-idx="'+k+'" '+(available(k,n)?'':'disabled')+' class="'+(v?'done ':'')+(i===k&&!finish?'current':'')+'" aria-label="Задача '+(k+1)+(v?', решено':!available(k,n)?', закрыто':'')+'">'+(v?'✓':available(k,n)?k+1:lock)+'</button>').join('')
- const body=
-  '<div class="kicker">Задача '+(i+1)+' · ЕГЭ №'+num+'</div><h2>'+title+'</h2><p>'+prompt+'</p>'+
-  (done?'<div class="good" role="status">Верно! '+(won?rewards[n-1]:'Задача уже решена.')+'</div><button id="next" class="primary">'+(n===7?'К поздравлению':'Следующая задача →')+'</button>':
-   '<form id="check" data-task="'+(i+1)+'"><input aria-label="Ответ" placeholder="Ответ" inputmode="numeric" maxlength="10" required autocomplete="off"><button class="primary">Проверить</button></form><div class="bad" role="status"></div><details><summary>Подсказка</summary>'+hint+'</details>')
- game.innerHTML='<div class="row"><strong>'+player.name+' · Группа '+player.group+'</strong><button class="link" id="leave">Сменить игрока</button></div><div class="tabs">'+tabs+'</div><article class="card">'+body+'</article><div class="row foot muted"><span>Решено '+n+' из 7</span><span>'+(n<5?'После 5 задач откроется снеговик':n===5?'Задача 6 · Ещё 2 игрушки и подарки':n===6?'Задача 7 · Звезда':'Все награды получены')+'</span></div>'
+ const n=score(state),i=state.current,done=isDone(state,i),more=i>6
+ const id=player.set[i],[,title,prompt,files,hint]=bank[id]
+ const tab=k=>{const v=isDone(state,k),num=bank[player.set[k]][0];return '<button data-idx="'+k+'" class="'+(v?'done ':'')+(i===k?'current':'')+'" aria-label="Задание '+num+(k>6?', добавка':'')+(v?', решено':'')+'">'+num+'</button>'}
+ const row=(from,to)=>Array.from({length:to-from},(_,k)=>tab(from+k)).join('')
+ const d=draft(id),helpButton=done||state.help?.[i]?'<button class="link" id="openSolution">Посмотреть разбор</button>':''
+ const body='<h2>'+title+'</h2><div class="prompt">'+prompt+'</div>'+
+  (files.length?'<p class="files">'+files.map(([name,url])=>'<a href="'+url+'" download="'+name+'">'+name+'</a>').join('')+'</p>':'')+
+  (done?'<div class="good" role="status">'+(won?'Верно! '+(more?'Под ёлку прикатился мандарин.':rewards[n-1]):'Эта задача уже решена.')+'</div><button id="next" class="primary">'+(n===7&&!more&&won||nextTask(state)<0?'К Деду Морозу':'Дальше')+'</button>'+helpButton:
+   '<form id="check" data-task="'+(i+1)+'"><label for="code">Твой код</label><textarea id="code" rows="7" maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Вставь сюда программу, которой решал"></textarea>'+
+   '<div class="answer"><input aria-label="Ответ" placeholder="'+hint+'" maxlength="100" autocomplete="off"><button class="primary">Проверить</button></div></form><div class="bad" role="status"></div>'+helpButton)
+ game.innerHTML='<div class="row"><strong>'+player.name+(player.group?'<small>группа '+esc(player.group)+'</small>':'')+'</strong><span class="links"><button class="link" id="openCalendar">Прогнозы на ЕГЭ</button><button class="link" id="leave">Сменить уровень</button></span></div><div class="tabs">'+row(0,7)+'</div><div class="tabs more"><span>Добавка</span>'+row(7,21)+'</div><article class="card">'+body+'</article>'
  studio.bind(won)
- winter.show(n,state.decor)
- $('#leave').onclick=leave
- game.querySelectorAll('[data-idx]').forEach(b=>b.onclick=()=>{state.current=Number(b.dataset.idx);persist();render(false,false)})
+ winter.show(rank(),state.decor)
+ $('#leave').onclick=()=>choose(player.name)
+ $('#openCalendar').onclick=()=>calendar.open(()=>render(false,false))
+ if($('#openSolution'))$('#openSolution').onclick=()=>openSolution(i)
+ game.querySelectorAll('[data-idx]').forEach(b=>b.onclick=()=>{state.current=Number(b.dataset.idx);persist();render(false,false);ping()})
  if(done){
-  $('#next').onclick=()=>n===7?render():pick(state.solved.findIndex(v=>!v))
- }else{
-  $('#check').onsubmit=e=>{
-   e.preventDefault()
-   const input=e.target.querySelector('input'),answer=input.value.trim()
-   if(!/^\d+$/.test(answer)){$('.bad').textContent='Введи целое неотрицательное число.';return}
-   state.tries[i]++
-   if(Number(answer)===bank[player.set[i]][4]){
-    state.solved[i]=true;persist();chime(n===6?7:3);render(true)
-   }else{
-    persist();$('.bad').textContent='Пока неверно. Попробуй ещё раз.';input.select()
-   }
+  $('#next').onclick=()=>{const k=nextTask(state);if(n===7&&!more&&won||k<0)return celebrate();state.current=k;persist();render(false,false);ping()}
+  return
+ }
+ const field=$('#check input'),code=$('#code'),note=$('.bad'),button=$('#check .primary')
+ code.value=d.code;field.value=d.answer
+ field.oninput=()=>{d.answer=field.value;saveDrafts()}
+ code.oninput=()=>{d.code=code.value;saveDrafts()}
+ code.onkeydown=e=>{
+  if(e.key!=='Tab'||e.shiftKey||e.altKey||e.ctrlKey||e.metaKey)return
+  e.preventDefault();code.setRangeText('    ',code.selectionStart,code.selectionEnd,'end');code.oninput()
+ }
+ $('#check').onsubmit=async e=>{
+  e.preventDefault()
+  if(button.disabled)return
+  if(code.value.replace(/\s/g,'').length<10){note.textContent='Сначала вставь свой код, без него ответ не приму.';code.focus();return}
+  if(!field.value.trim()){note.textContent='Теперь впиши ответ.';field.focus();return}
+  const p=player,data={task:id,answer:field.value.trim(),code:code.value}
+  button.disabled=true;note.textContent='Проверяю…'
+  let r
+  try{
+   r=await api('check',p.name,data).catch(async err=>{
+    if(err.message!=='unknown student')throw err
+    await api('hello',p.name,{name:p.name,group:p.group});return api('check',p.name,data)
+   })
+  }catch{
+   button.disabled=false;note.textContent='Нет связи, ответ не ушёл. Код сохранён, нажми «Проверить» ещё раз.';return
   }
+  const here=player===p&&state.current===i&&code.isConnected
+  if(player!==p)return
+  if(r.error){button.disabled=false;note.textContent=r.error==='slow'?'Слишком часто. Подожди немного и попробуй снова.':'Проверь код и ответ, чего-то не хватает.';return}
+  if(!more)state.tries[i]++
+  if(r.ok){
+   const before=score(state);markDone(state,i);persist();const count=score(state)
+   if(!here)return
+   const finish=count===7&&before<7
+   chime(finish?7:3)
+   if(finish){await show.tree();if(player!==p)return}
+   render(true,finish)
+   if(more)magic.mandarin()
+   else if(count<7)magic.toys(state.decor.items.slice(decor.amount(count-1),decor.amount(count)).slice(0,3).map(decor.art),$('.card'))
+   return
+  }
+  if(r.misses>=3){state.help=state.help||[];state.help[i]=true}
+  persist();button.disabled=false
+  if(!here)return
+  magic.snowball($('.card'))
+  if(r.misses>=3&&!$('#openSolution')){
+   note.insertAdjacentHTML('afterend','<button class="link" id="openSolution">Посмотреть разбор</button>');$('#openSolution').onclick=()=>openSolution(i)
+  }
+  note.textContent=r.misses===1?'Не сходится. Пересчитай.':r.misses===2?'Опять мимо. Перечитай условие.':'Снова мимо. Можно открыть разбор и сравнить со своим кодом.'
+  field.select()
  }
 }
-const current=demo.find(p=>p.id===sessionStorage.getItem('ny-player'))
-const previewMode=new URLSearchParams(location.search).get('preview')
+let saved=null
+try{saved=JSON.parse(sessionStorage.getItem('ny-player'))}catch{}
+const current=saved&&validName(saved.name||'')&&validGroup(saved.group||'')?makePlayer(saved.name,saved.level,saved.group):null
+// Примерки открываются только на своём компьютере, чтобы финал не подсмотрели.
+const previewMode=['localhost','127.0.0.1'].includes(location.hostname)?new URLSearchParams(location.search).get('preview'):null
 if(previewMode==='visits')visits.preview()
 else if(previewMode==='finale'||previewMode==='entrance'){
  state=decor.sample();home.hidden=true;game.hidden=false
  document.body.classList.add('playing')
  celebrate(true)
 }else if(previewMode==='tree')studio.tryAll()
-else if(current)enter(current)
+else if(current&&!new URLSearchParams(location.search).has('teacher'))enter(current)
 setInterval(()=>{if(player&&!document.hidden){state=read(player.id);persist()}},20000)
 addEventListener('pagehide',()=>{if(player){state=read(player.id);persist(false)}})
 addEventListener('storage',e=>{
  if(!player||e.key!==key(player.id))return
  const s=read(player.id);decor.init(s)
- if(s.solved.join()!=state.solved.join()||s.tries.join()!=state.tries.join()||JSON.stringify(s.decor)!==JSON.stringify(state.decor)){
+ if(s.solved.join()!=state.solved.join()||s.more.join()!=state.more.join()||s.tries.join()!=state.tries.join()||JSON.stringify(s.decor)!==JSON.stringify(state.decor)){
   if(!$('#studio').hidden)studio.close()
   state=s;render()
  }
 })
 
+// Панель режима проверки
+teacher.start=async()=>{
+ try{
+  const r=await fetch('/api/admin?keys=1')
+  if(r.status===401)return location.replace('/admin')
+  if(!r.ok)throw 0
+  teacher.keys=await r.json()
+ }catch{$('#warning').textContent='Режим проверки не открылся. Обнови страницу.';return}
+ const bar=document.createElement('aside');bar.id='teacher'
+ bar.innerHTML='<b>Режим проверки</b><button data-t="answer">Показать ответ</button><button data-t="solve">Решить эту</button><button data-t="all">Решить все</button><button data-t="finale">Финал</button><button data-t="clear">Сбросить</button><a href="/admin">В админку</a>'
+ document.body.append(bar);document.body.classList.add('testing')
+ const cheat='print("режим проверки")'
+ bar.onclick=e=>{
+  const act=e.target.dataset?.t;if(!act)return
+  if(!player){$('#announce').textContent='Сначала выбери уровень.';return}
+  calendar.close();if(!$('#studio').hidden)studio.close()
+  const form=$('#check'),id=player.set[state.current]
+  if(act==='answer'||act==='solve'){
+   if(!form)return
+   form.querySelector('input').value=teacher.keys[id].answer;if(!$('#code').value)$('#code').value=cheat
+   if(act==='solve')form.requestSubmit()
+  }
+  if(act==='all'){state.solved.fill(true);state.more.fill(true);persist();render(false,false)}
+  if(act==='finale')celebrate(false)
+  if(act==='clear'){store.remove(key(player.id));store.remove(draftKey());teacher.misses={};enter(player)}
+ }
+ choose('Проверка','')
+}
+if(new URLSearchParams(location.search).has('teacher'))teacher.start()

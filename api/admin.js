@@ -2,6 +2,7 @@
 const {randomBytes, timingSafeEqual, createHmac, pbkdf2} = require('node:crypto');
 const derive = require('node:util').promisify(pbkdf2);
 const ttl = 8 * 60 * 60;
+const rpc = require('./_rpc.js');
 const cookie = '__Host-hnc-teacher';
 const cookieFlags = '; Path=/; HttpOnly; Secure; SameSite=Strict';
 const attempts = new Map();
@@ -55,7 +56,7 @@ module.exports = async function admin(req,res) {
   res.setHeader('X-Robots-Tag','noindex, nofollow');
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','same-origin');
-  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self' 'nonce-"+nonce+"'; style-src 'self' 'nonce-"+nonce+"'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self' 'nonce-"+nonce+"'; style-src 'self' 'nonce-"+nonce+"'; font-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
   function page(status,html) {
     res.statusCode=status;
     res.end(req.method==='HEAD' ? undefined : html.replaceAll('NONCE_VALUE',nonce));
@@ -66,14 +67,16 @@ module.exports = async function admin(req,res) {
     res.statusCode=303;
     res.end();
   }
-  const config=(process.env.HNC_TEACHER_AUTH||'').trim();
-  if (!/^v1:[a-f0-9]{32}:[a-f0-9]{64}:[a-f0-9]{64}$/.test(config))
+  // Подходит любой из двух паролей: новый (NY_) или заданный раньше (HNC_).
+  const configs=[process.env.NY_TEACHER_AUTH,process.env.HNC_TEACHER_AUTH].map(v=>(v||'').trim())
+    .filter(v=>/^v1:[a-f0-9]{32}:[a-f0-9]{64}:[a-f0-9]{64}$/.test(v)).map(v=>v.split(':'));
+  if (!configs.length)
     return page(503,loginPage('Вход временно недоступен. Попробуйте позже.',true));
-  const [,salt,digest,key]=config.split(':');
+  const key=configs[0][3];
   if (req.method==='POST') {
     const origin=req.headers.origin;
     const host=req.headers.host;
-    if (!host || (origin && origin!=='https://'+host && !(host.startsWith('127.0.0.1:') && origin==='http://'+host)) ||
+    if (!host || (origin && origin!=='https://'+host && !(/^(127\.0\.0\.1|localhost):/.test(host) && origin==='http://'+host)) ||
         (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site']!=='same-origin'))
       return page(403,'Запрос отклонён.');
     const form=await readForm(req);
@@ -85,8 +88,12 @@ module.exports = async function admin(req,res) {
       res.setHeader('Retry-After','60');
       return page(429,loginPage('Слишком много попыток. Попробуйте через минуту.'));
     }
-    const hash=await derive(form.password,Buffer.from(salt,'hex'),600000,32,'sha256');
-    if (!timingSafeEqual(hash,Buffer.from(digest,'hex'))) return page(401,loginPage('Неверный пароль. Попробуйте ещё раз.'));
+    let good=false;
+    for (const [,salt,digest] of configs) {
+      const hash=await derive(form.password,Buffer.from(salt,'hex'),600000,32,'sha256');
+      if (timingSafeEqual(hash,Buffer.from(digest,'hex'))) good=true;
+    }
+    if (!good) return page(401,loginPage('Неверный пароль. Попробуйте ещё раз.'));
     attempts.delete(ip);
     const payload=(Date.now()+ttl*1000)+'.'+randomBytes(16).toString('hex');
     return redirect(payload+'.'+signature(payload,key),ttl);
@@ -96,7 +103,22 @@ module.exports = async function admin(req,res) {
     return page(405,'Метод не поддерживается.');
   }
   const expiry=sessionExpiry(req.headers.cookie || '',key);
-  if(!expiry) return page(200,loginPage(''));
+  if(!expiry) {
+    if(/[?&](data|code|keys)=/.test(req.url)) return page(401,'{"error":"login"}');
+    return page(200,loginPage(''));
+  }
+  const query=new URL(req.url,'http://x').searchParams;
+  if(query.has('data') || query.has('code') || query.has('keys')) {
+    res.setHeader('Content-Type','application/json; charset=utf-8');
+    try {
+      const data=query.has('keys') ? await rpc('ny_admin_keys',{}) : query.has('data') ? await rpc('ny_admin',{}) : await rpc('ny_admin_code',{p_sid:query.get('code'),p_task:query.get('task')});
+      return res.end(JSON.stringify(data));
+    } catch(e) {
+      console.error('ny admin',e.message);
+      res.statusCode=502;
+      return res.end('{"error":"offline"}');
+    }
+  }
   return page(200,dashboard.replace('EXPIRES_MS',String(expiry)));
 };
 
@@ -108,6 +130,7 @@ function loginPage(error, disabled=false) {
 <title>Вход для преподавателя · Happy New Code</title>
 <link rel="stylesheet" href="/style.css">
 <style nonce="NONCE_VALUE">
+body{background:#071730 url(/art/village.webp) center bottom/cover fixed}
 main{max-width:1530px;width:82%;margin:auto;padding:5vh 0 12vh}
 section{width:min(420px,100%)}
 h1{font-size:clamp(54px,5.3vw,94px);line-height:1.04;margin:22px 0 34px}
@@ -125,12 +148,10 @@ h1 em{margin-top:5px}
  .secondary{font-size:14px;padding:8px 14px}
 }
 </style>
-<script src="/winter.js" defer></script></head>
+</head>
 <body>
-<div class="land" aria-hidden="true"><canvas id="scene"></canvas><canvas id="air"></canvas></div>
-<header><a href="/" class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path id="ray" d="M20 20V2 M14 6L20 12 26 6 M16 15L20 19 24 15"/><use href="#ray" transform="rotate(60 20 20)"/><use href="#ray" transform="rotate(120 20 20)"/><use href="#ray" transform="rotate(180 20 20)"/><use href="#ray" transform="rotate(240 20 20)"/><use href="#ray" transform="rotate(300 20 20)"/></svg><span>REZNIK <b>EDUCATION</b></span></a><a class="secondary" href="/">К игре →</a></header>
+<header><a href="/" class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path id="ray" d="M20 20V2 M14 6L20 12 26 6 M16 15L20 19 24 15"/><use href="#ray" transform="rotate(60 20 20)"/><use href="#ray" transform="rotate(120 20 20)"/><use href="#ray" transform="rotate(180 20 20)"/><use href="#ray" transform="rotate(240 20 20)"/><use href="#ray" transform="rotate(300 20 20)"/></svg><span>REZNIK <b>EDUCATION</b></span></a><a class="secondary" href="/">К игре</a></header>
 <main><section>
-<div class="kicker"><i>✦</i><span lang="en" translate="no">Happy New Code</span></div>
 <h1>Панель <em>преподавателя</em></h1>
 <form method="post" action="/admin">
 <label for="password">Пароль</label>
@@ -155,54 +176,96 @@ toggle.onclick=()=>{
 const dashboard = String.raw`<!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>Ход урока · Happy New Code · Reznik Education</title>
+<meta name="robots" content="noindex"><title>Кто что решает · Happy New Code</title>
 <link rel="stylesheet" href="/style.css">
 <style nonce="NONCE_VALUE">
 body{background:radial-gradient(ellipse at 80% 0%,#12365d,transparent 65%),#071730}
-main{width:90%;max-width:1180px;margin:6vh auto}
-h1{font-size:clamp(44px,6vw,80px)}
-#filters{display:flex;flex-wrap:wrap;gap:12px;margin:30px 0 18px}
-#filters>*{height:46px;width:auto;flex:1}
-#filters select{background:#112948}
+main{width:94%;max-width:1500px;margin:3vh auto;display:block;padding:0}
+h1{font-size:clamp(34px,4vw,56px);margin:0 0 6px}h2{font-size:22px;margin:34px 0 10px}
+#total{color:var(--gold);min-height:1.5em}#total.lost{color:#ffbaa8}
+#filters{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}
+#filters>*{height:46px;width:auto;flex:1;min-width:150px}#filters select{background:#112948}
 #filters button{max-width:180px;white-space:nowrap;font-size:15px}
-.table{overflow:auto;border-radius:16px;border:1px solid var(--line);margin:18px 0}
+.table{overflow:auto;border-radius:16px;border:1px solid var(--line)}
 table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:center;background:#091d39}
-th,td{padding:18px 12px;border-bottom:1px solid #ffffff17}
+th,td{padding:12px 10px;border-bottom:1px solid #ffffff17}
 th{background:#102847;font-weight:530;font-size:14px;color:#cde2fb}
-td:first-child,th:first-child{text-align:left;padding-left:22px}
-td span,.legend span{display:inline-grid;width:34px;height:34px;border-radius:9px;place-items:center;background:#162f50;color:#abc1dd}
-span.ok{background:#105449;color:#bbffe6}span.err{background:#612f40;color:#ffbaa8}
-span.now{outline:2px solid #ffcf79;outline-offset:2px}
-.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:#c1d5e9}.legend span{margin-right:8px}
-#total{color:var(--gold)}.on{color:#74f1b1}small{display:block;color:var(--muted)}
-@media(max-width:799px){main{margin:3vh auto}#filters>*{min-width:120px}#filters button{max-width:100%}}
-@media(max-width:540px){nav{gap:9px}.secondary{padding:7px 12px}.brand{display:block}.legend{gap:8px}.kicker:after{display:none}#filters button{flex-basis:100%}}
+td:first-child,th:first-child{text-align:left;padding-left:20px;position:sticky;left:0;background:#0c2342}
+td button,td i{display:inline-grid;font-style:normal;min-width:34px;height:34px;padding:0 7px;border-radius:9px;place-items:center;background:#162f50;color:#abc1dd}
+td button.ok{background:#105449;color:#bbffe6}td button.err{background:#612f40;color:#ffbaa8}
+.now{outline:2px solid #ffcf79;outline-offset:2px}.on{color:#74f1b1}small{display:block;color:var(--muted)}
+#feed{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+#feed button{display:flex;gap:14px;flex-wrap:wrap;width:100%;text-align:left;padding:10px 16px;border-radius:12px;background:#0c2342}
+#feed .ok{color:#74f1b1}#feed .err{color:#ffbaa8}#feed time{color:var(--muted)}
+dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border-radius:12px;padding:14px;overflow:auto;max-height:46vh;font:14px/1.5 ui-monospace,Menlo,monospace;white-space:pre;tab-size:4}
+#shut{position:absolute;right:18px;top:18px}
 </style></head>
-<body><header><a href="/" class="brand">REZNIK <b>EDUCATION</b></a><nav><a href="/">К игре →</a><form method="post" action="/admin"><button name="action" value="logout" class="secondary">Выйти</button></form></nav></header>
-<main><div class="kicker">✦ <span lang="en" translate="no">Happy New Code</span></div><h1>Ход урока</h1>
-<p>Деморежим. Здесь видны только игры, открытые в этом браузере на этом устройстве.</p>
-<div id="filters"><input id="query" type="search" placeholder="Поиск по имени" aria-label="Поиск по имени"><select id="group" aria-label="Группа"><option value="">Все группы</option><option>А</option><option>Б</option></select><button class="primary" id="csv">Скачать CSV ↓</button></div>
-<div id="total"></div><div class="table"><table><thead><tr><th>Ученик</th><th>Группа</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>Решено</th></tr></thead><tbody></tbody></table></div>
-<div class="legend"><div><span class="ok">2</span>Решено за 2 попытки</div><div><span class="err">1</span>Пока неверно</div><div><span class="now">·</span>Открыто сейчас</div><div><span>–</span>Нет попыток</div></div>
-</main><script src="/data.js"></script><script nonce="NONCE_VALUE">
-const expires=EXPIRES_MS
+<body><header><a href="/" class="brand">REZNIK <b>EDUCATION</b></a><nav><a href="/?teacher">Проверить игру</a><form method="post" action="/admin"><button name="action" value="logout" class="secondary">Выйти</button></form></nav></header>
+<main><h1>Кто что решает</h1><div id="total" role="status">Загружаю…</div>
+<div id="filters"><input id="query" type="search" placeholder="Фамилия или имя" aria-label="Поиск"><select id="group" aria-label="Группа"></select><select id="level" aria-label="Уровень"></select><button class="primary" id="csv">Скачать CSV</button></div>
+<div id="tables"></div><h2>Последние ответы</h2><ul id="feed"></ul></main>
+<dialog id="work"><button id="shut" class="round" aria-label="Закрыть">×</button><div id="tries"></div></dialog>
+<script src="/tasks.js"></script><script nonce="NONCE_VALUE">
+const expires=EXPIRES_MS,$=q=>document.querySelector(q)
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 function endSession(){document.body.hidden=true;location.replace('/admin')}
 setTimeout(endSession,Math.max(0,expires-Date.now()))
-window.addEventListener('pageshow',e=>{if(e.persisted)endSession()})
-document.addEventListener('visibilitychange',()=>{if(!document.hidden && Date.now()>=expires)endSession()})
-window.addEventListener('storage',e=>{if(e.key==='hnc-logout')endSession()})
-document.querySelector('header form').addEventListener('submit',()=>{try{localStorage.setItem('hnc-logout',String(Date.now()))}catch{}})
-const query=document.querySelector('#query'),group=document.querySelector('#group')
-function list(){return demo.filter(p=>(!group.value||group.value===p.group)&&p.name.toLowerCase().includes(query.value.toLowerCase().trim())).map(p=>({...read(p.id),...p}))}
-const online=p=>p.active&&Date.now()-p.last<120000
-function draw(){
- const players=list()
- document.querySelector('#total').textContent='Учеников в списке — '+players.length+'   ·   Онлайн — '+players.filter(online).length+'   ·   Зажгли звезду — '+players.filter(p=>score(p)===7).length
- document.querySelector('tbody').innerHTML=players.map(p=>'<tr><td>'+p.name+'<small class="'+(online(p)?'on':'')+'">'+(online(p)?'● Онлайн':p.last?'Вне игры':'Ещё не заходил')+'</small></td><td>'+p.group+'</td>'+p.tries.map((t,i)=>'<td><span title="ЕГЭ №'+bank[p.set[i]][0]+' · Попыток '+Number(t)+'" class="'+(p.solved[i]?'ok':t?'err':'')+(online(p)&&score(p)<7&&i===p.current?' now':'')+'">'+(Number(t)||'–')+'</span></td>').join('')+'<td>'+score(p)+' / 7</td></tr>').join('')||'<tr><td colspan="10">По этим условиям никого нет</td></tr>'
+addEventListener('pageshow',e=>{if(e.persisted)endSession()})
+addEventListener('storage',e=>{if(e.key==='hnc-logout')endSession()})
+$('header form').addEventListener('submit',()=>{try{localStorage.setItem('hnc-logout',String(Date.now()))}catch{}})
+let data=null
+$('#level').innerHTML='<option value="">Все уровни</option>'+levels.map(l=>'<option value="'+l.key+'">'+l.title+'</option>').join('')
+const online=s=>new Date(data.now)-new Date(s.seen)<60000
+const title=id=>{const t=data.tasks.find(t=>t.id===id);return t?t.title:id}
+const shown=()=>data.students.filter(s=>s.name.toLowerCase().includes($('#query').value.trim().toLowerCase())&&(!$('#group').value||s.group===$('#group').value))
+ .sort((a,b)=>a.group.localeCompare(b.group,'ru',{numeric:true})||a.name.localeCompare(b.name,'ru'))
+// Список групп собирается из тех, кто уже вошёл.
+function groups(){
+ const box=$('#group'),old=box.value,all=[...new Set(data.students.map(s=>s.group))].sort((a,b)=>a.localeCompare(b,'ru',{numeric:true}))
+ const html='<option value="">Все группы</option>'+all.map(g=>'<option value="'+esc(g)+'">Группа '+esc(g||'не указана')+'</option>').join('')
+ if(box.dataset.html!==html){box.dataset.html=html;box.innerHTML=html;box.value=all.includes(old)?old:''}
 }
-query.oninput=group.onchange=draw;addEventListener('storage',draw);setInterval(draw,10000);draw()
-document.querySelector('#csv').onclick=()=>{
- const rows=[['Имя','Группа','Решено',...Array.from({length:7},(_,i)=>['ЕГЭ '+(i+1),'Попытки '+(i+1),'Решено '+(i+1)]).flat()],...list().map(p=>[p.name,p.group,score(p),...p.set.flatMap((id,i)=>[bank[id][0],Number(p.tries[i]),p.solved[i]?'да':'нет'])])]
- const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));link.download='newyear-demo.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+const mine=(s,l)=>s.level===l.key||data.tasks.some(t=>t.level===l.key&&s.tasks[t.id])
+function draw(){
+ if(!data)return
+ groups()
+ const list=shown()
+ $('#total').className='';$('#total').textContent='Всего '+data.students.length+', сейчас в игре '+data.students.filter(online).length
+ $('#tables').innerHTML=levels.filter(l=>!$('#level').value||l.key===$('#level').value).map(l=>{
+  const tasks=data.tasks.filter(t=>t.level===l.key),rows=list.filter(s=>mine(s,l))
+  return '<h2>'+l.title+'</h2><div class="table"><table><thead><tr><th>Ученик</th><th>Группа</th>'+tasks.map(t=>'<th title="'+esc(t.title)+', ответ '+esc(t.answer)+'">№'+t.num+'</th>').join('')+'<th>Решено</th></tr></thead><tbody>'+
+   (rows.map(s=>'<tr><td>'+esc(s.name)+'<small class="'+(online(s)?'on':'')+'">'+(online(s)?'в игре':'был '+new Date(s.seen).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+'</small></td><td>'+esc(s.group)+'</td>'+
+    tasks.map(t=>{const r=s.tasks[t.id],now=online(s)&&s.task===t.id?' now':''
+     return '<td>'+(r?'<button data-sid="'+s.sid+'" data-task="'+esc(t.id)+'" title="Последний ответ '+esc(r.last)+'" class="'+(r.ok?'ok':'err')+now+'">'+r.tries+'</button>':'<i class="'+now+'">–</i>')+'</td>'}).join('')+
+    '<td>'+tasks.filter(t=>s.tasks[t.id]?.ok).length+' из '+tasks.length+'</td></tr>').join('')||'<tr><td colspan="'+(tasks.length+3)+'">Пока никого</td></tr>')+'</tbody></table></div>'
+ }).join('')
+ $('#feed').innerHTML=data.feed.filter(f=>!$('#group').value||f.group===$('#group').value).map(f=>{
+  return '<li><button data-sid="'+f.sid+'" data-task="'+esc(f.task)+'"><time>'+new Date(f.at).toLocaleTimeString('ru')+'</time><b>'+esc(f.name)+'</b><span>группа '+esc(f.group)+'</span><span>'+esc(title(f.task))+'</span><span class="'+(f.ok?'ok':'err')+'">'+esc(f.answer)+(f.ok?' верно':' мимо')+'</span></button></li>'}).join('')||'<li>Ответов ещё нет</li>'
+}
+document.querySelector('main').onclick=async e=>{
+ const b=e.target.closest('[data-sid]');if(!b||!b.dataset.sid)return
+ const {sid,task}=b.dataset,name=data.students.find(s=>s.sid===sid)?.name
+ $('#tries').innerHTML='<h2>'+esc(name)+'</h2><p>'+esc(title(task))+'</p><p id="wait">Загружаю…</p>';$('#work').showModal()
+ try{
+  const r=await fetch('/api/admin?code='+sid+'&task='+encodeURIComponent(task));if(!r.ok)throw 0
+  $('#wait').outerHTML=(await r.json()).map(a=>'<p><b>'+esc(a.answer)+'</b> '+(a.ok?'верно':'мимо')+', '+new Date(a.at).toLocaleString('ru')+'</p><pre>'+esc(a.code)+'</pre>').join('')
+ }catch{$('#wait').textContent='Не загрузилось, попробуй ещё раз.'}
+}
+$('#shut').onclick=()=>$('#work').close()
+$('#query').oninput=$('#level').onchange=$('#group').onchange=draw
+async function load(){
+ if(!document.hidden)try{
+  const r=await fetch('/api/admin?data=1');if(r.status===401)return endSession()
+  if(!r.ok)throw 0
+  data=await r.json();draw()
+ }catch{$('#total').className='lost';$('#total').textContent='Нет связи с базой. Пробую снова.'}
+ setTimeout(load,3000)
+}
+load();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()>=expires)endSession()})
+$('#csv').onclick=()=>{
+ if(!data)return
+ const cell=v=>{v=String(v??'');return '"'+(/^[=+@\-\t]/.test(v)?"'":'')+v.replaceAll('"','""')+'"'}
+ const rows=[['Ученик','Группа','Уровень','Номер ЕГЭ','Задача','Попыток','Решено','Последний ответ'],...shown().flatMap(s=>data.tasks.filter(t=>s.tasks[t.id]).map(t=>{const r=s.tasks[t.id];return [s.name,s.group,levels.find(l=>l.key===t.level)?.title,t.num,t.title,r.tries,r.ok?'да':'нет',r.last]}))]
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='новогодняя-игра.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 </script></body></html>`;

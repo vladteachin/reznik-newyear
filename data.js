@@ -1,24 +1,61 @@
-// Только демонстрационные профили и открытые примеры. Реальные списки и проверка — на сервере.
-const demo = [
- {id:'anna', name:'Анна Соколова', group:'А', set:[0,1,2,3,4,5,6]},
- {id:'ilya', name:'Илья Орлов', group:'Б', set:[7,3,1,8,2,5,6]}
-]
-const bank = [
- [7,'Открытка','Эльф нарисовал открытку размером 128 × 128 пикселей. Каждый пиксель занимает 8 бит. Сколько Кбайт займёт изображение без сжатия и заголовка? В 1 Кбайт — 1024 байта.','Сначала посчитай число пикселей. В одном байте восемь бит.',16],
- [8,'Код от мастерской','Код состоит из четырёх букв. На каждой позиции может стоять С, Н, Е или Г. Буквы могут повторяться. Сколько кодов содержат ровно одну букву С?','Выбери место для С. На остальных позициях останется по три варианта.',108],
- [11,'Бирки для подарков','У каждого из 128 подарков есть код из 10 символов. Алфавит содержит 32 символа. Каждый символ кодируют одинаковым минимальным числом бит. На каждый код выделяют минимальное целое число байт. Сколько байт займут все коды?','Округли объём одного кода до целого числа байт до умножения на число подарков.',896],
- [14,'Снежный шифр','На запотевшем стекле проступило число 2¹² + 2⁶ − 1. Сколько единиц в его двоичной записи?','Как выглядит в двоичной системе число на единицу меньше степени двойки?',7],
- [22,'Фабрика игрушек','Четыре процесса запускаются как можно раньше. Покраска длится 5 минут, сушка начинается после покраски и длится 7 минут. Изготовление коробок начинается одновременно с покраской и длится 9 минут. Упаковка занимает 4 минуты и ждёт сушку и коробки. Сколько минут займёт весь заказ?','Упаковка начнётся, когда завершится более длинная из двух параллельных цепочек.',16],
- [8,'Мешок подарков','На ленте из шести позиций размещают буквы из набора М, О, Р, З. Буквы могут повторяться. Сколько разных лент содержат ровно две буквы О, если эти две буквы не стоят рядом?','Посчитай все пары позиций для О и исключи соседние пары. Затем заполни остальные места.',810],
- [15,'Звезда на верхушке','Найди вручную наименьшее целое неотрицательное A, при котором для всех целых неотрицательных x и y истинно выражение (2x + 3y ≥ 36) ∨ (x + 2y ≤ A). Введи одно число.','Рассмотри пары, у которых 2x + 3y не превышает 35. Какое наибольшее значение может принять x + 2y?',23],
- [4,'Азбука эльфов','Эльфы используют двоичный код. Известны коды четырёх букв — С = 0, Н = 10, Е = 110, Г = 1110. Добавь букву А так, чтобы ни один код не был началом другого. Какова минимальная длина кода А в битах?','Начни с первого бита и проверь, какие ветви дерева кодов уже заняты.',4],
- [7,'Новогодняя мелодия','Запись длится 32 секунды. Звук записан в стерео с частотой 8192 Гц и глубиной 16 бит на канал. Сколько Кбайт занимает запись без сжатия и заголовка? В 1 Кбайт — 1024 байта.','За секунду записывают 8192 отсчёта для каждого из двух каналов.',1024]
-]
-const key=id=>'reznik.ny27.demo.1.'+id
+// Прогресс хранится в этом браузере. Если память недоступна, игра работает до закрытия вкладки.
+// Режим проверки для преподавателя: /?teacher после входа в /admin. В базу он ничего не пишет.
+const teacher={keys:null,misses:{},
+ reply(a,{task,answer}){
+  const norm=v=>String(v).toLowerCase().replace(/[,;]/g,' ').replace(/[ухн]/g,c=>({у:'y',х:'x',н:'h'})[c]).trim().replace(/\s+/g,' ')
+  if(a==='hello')return {solved:[]}
+  if(a==='solution')return this.keys[task].solution
+  if(a!=='check')return {}
+  const ok=norm(answer)===norm(this.keys[task].answer)
+  if(!ok)this.misses[task]=(this.misses[task]||0)+1
+  return {ok,misses:this.misses[task]||0}
+ }}
+const store=(()=>{
+ const spare=new Map()
+ return {
+  get(name){try{return localStorage.getItem(name)}catch{return spare.get(name)??null}},
+  set(name,value){try{localStorage.setItem(name,value)}catch{spare.set(name,value)}},
+  remove(name){spare.delete(name);try{localStorage.removeItem(name)}catch{}}
+ }
+})()
+function parse(name,fallback){
+ try{return JSON.parse(store.get(name))??fallback}catch{return fallback}
+}
+const key=id=>'reznik.ny27.v3.'+id
+// solved: семь задач для ёлки. more: остальные задачи уровня.
+const fresh=()=>({tries:Array(7).fill(0),solved:Array(7).fill(false),more:Array(14).fill(false),current:0,last:0,active:false})
 function read(id){
- const raw=localStorage.getItem(key(id))
- return raw?JSON.parse(raw):{tries:Array(7).fill(0),solved:Array(7).fill(false),current:0,last:0,active:false}
+ const s=parse(key(id),null)
+ const valid=s&&Array.isArray(s.tries)&&s.tries.length===7&&Array.isArray(s.solved)&&s.solved.length===7&&s.current>=0&&s.current<21
+ if(valid&&s.more?.length!==14)s.more=Array(14).fill(false)
+ return valid?s:fresh()
+}
+const levelOf=name=>levels.find(l=>l.key===name)||levels[0]
+function makePlayer(name,level,group=''){
+ const {key:k,set}=levelOf(level)
+ return {test:!!teacher.keys,group,id:(teacher.keys?'~':'')+name.toLowerCase().replaceAll('ё','е')+'.'+k,name,level:k,set}
+}
+const validName=name=>/^\p{L}[\p{L}'’-]{1,29}( \p{L}[\p{L}'’-]{1,29}){1,3}$/u.test(name)
+const cleanGroup=v=>v.trim().replace(/\s+/g,' ').replace(/^(группа|гр\.?)?\s*(№|#)?\s*/i,'').replace(/\s*(-?я\s+)?(группа|гр\.?)$/i,'').toUpperCase()
+const validGroup=v=>/^[^<>&"]{1,20}$/.test(v)
+const firstName=name=>name.split(' ')[0]
+// Номер ученика: по нему база узнаёт того же человека в этом браузере.
+function sid(name){
+ const all=parse('reznik.ny27.sids',{}),k=name.toLowerCase().replaceAll('ё','е')
+ if(!all[k]){all[k]=crypto.randomUUID();store.set('reznik.ny27.sids',JSON.stringify(all))}
+ return all[k]
+}
+async function api(a,name,data={}){
+ if(teacher.keys)return teacher.reply(a,data)
+ const r=await fetch('/api/game',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a,sid:sid(name),...data}),signal:AbortSignal.timeout(12000)})
+ const out=await r.json()
+ if(!r.ok)throw Error(out.error||'offline')
+ return out
 }
 const score=s=>s.solved.filter(Boolean).length
-const available=(i,n)=>i<5 || i<=n
-
+const isDone=(s,i)=>i<7?s.solved[i]:s.more[i-7]
+const markDone=(s,i)=>{if(i<7)s.solved[i]=true;else s.more[i-7]=true}
+// Первая нерешённая: сначала задачи для ёлки, потом добавка. Нет таких — вернёт -1.
+const nextTask=s=>[...s.solved,...s.more].indexOf(false)
+// В режиме проверки все украшения открыты сразу.
+const rank=()=>teacher.keys?7:score(state)

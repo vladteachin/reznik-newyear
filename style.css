@@ -94,31 +94,15 @@ details[open] summary{margin-bottom:8px}
  .row{font-size:14px}.foot{font-size:13px}
 }
 @media(max-width:375px){nav{gap:7px;font-size:12px}.brand svg{width:21px}.card form{flex-direction:column}.examples{font-size:12px;gap:7px}}
-.quality{display:flex;align-items:center;margin:0;position:relative;font-size:14px}
-.quality svg{position:absolute;left:14px;pointer-events:none;color:var(--gold);width:18px}
-.quality select{appearance:none;cursor:pointer;height:42px;border-radius:25px;padding:0 36px 0 42px;border-color:var(--line);background:#091a35bf;font-weight:500}
-.quality select:hover{border-color:var(--gold)}
-.quality:after{content:'';pointer-events:none;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);position:absolute;right:16px;top:39%}
-.quality option,.quality optgroup{background:var(--navy);color:white}
 @media(min-width:800px){
  .playing .land:after{background:linear-gradient(90deg,#06142cdb,#06142cb3 36%,#06142c8c 48%,transparent 56%)}
  .foot{color:#e1eeff;text-shadow:0 1px 5px #06142c}
- .quality:before{content:'Графика';font-size:14px;color:#dfeafa;margin-right:10px}
- .quality svg{left:auto;right:135px}
- .quality select{width:167px}
 }
 @media(max-width:799px){
- .quality select{height:34px;padding:0 23px 0 30px;font-size:12px}
- .quality svg{width:15px;left:9px}
- .quality:after{right:11px;width:5px;height:5px}
  .land:after{background:linear-gradient(#071730,transparent 5%,transparent 92%,#071730)}
  h1 em{margin-left:.06em}
 }
 @media(max-width:460px){
- .quality select{width:34px;padding:0;color:transparent}
- .quality svg{width:17px}
- .quality:after{display:none}
- .quality:has([value="lite"]:checked) select{border-color:var(--gold);background:#ffc66826}
 }
 
 /* Поздравление */
