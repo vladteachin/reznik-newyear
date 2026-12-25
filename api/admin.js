@@ -2,6 +2,7 @@
 const {randomBytes, timingSafeEqual, createHmac, pbkdf2} = require('node:crypto');
 const derive = require('node:util').promisify(pbkdf2);
 const ttl = 8 * 60 * 60;
+const roster = require('./_groups.js');
 const rpc = require('./_rpc.js');
 const cookie = '__Host-hnc-teacher';
 const cookieFlags = '; Path=/; HttpOnly; Secure; SameSite=Strict';
@@ -104,17 +105,17 @@ module.exports = async function admin(req,res) {
   }
   const expiry=sessionExpiry(req.headers.cookie || '',key);
   if(!expiry) {
-    if(/[?&](data|code|keys)=/.test(req.url)) return page(401,'{"error":"login"}');
+    if(/[?&](data|code|keys|groups)=/.test(req.url)) return page(401,'{"error":"login"}');
     return page(200,loginPage(''));
   }
   const query=new URL(req.url,'http://x').searchParams;
-  if(query.has('data') || query.has('code') || query.has('keys')) {
+  if(query.has('groups') || query.has('data') || query.has('code') || query.has('keys')) {
     res.setHeader('Content-Type','application/json; charset=utf-8');
     try {
-      const data=query.has('keys') ? await rpc('ny_admin_keys',{}) : query.has('data') ? await rpc('ny_admin',{}) : await rpc('ny_admin_code',{p_sid:query.get('code'),p_task:query.get('task')});
+      const data=query.has('groups') ? await roster.status() : query.has('keys') ? await rpc('ny_admin_keys',{}) : query.has('data') ? await rpc('ny_admin',{}) : await rpc('ny_admin_code',{p_sid:query.get('code'),p_task:query.get('task')});
       return res.end(JSON.stringify(data));
     } catch(e) {
-      console.error('ny admin',e.message);
+      console.error('ny admin',query.has('groups') ? 'groups unavailable' : e.message);
       res.statusCode=502;
       return res.end('{"error":"offline"}');
     }
@@ -198,10 +199,12 @@ td button.ok{background:#105449;color:#bbffe6}td button.err{background:#612f40;c
 #feed button{display:flex;gap:14px;flex-wrap:wrap;width:100%;text-align:left;padding:10px 16px;border-radius:12px;background:#0c2342}
 #feed .ok{color:#74f1b1}#feed .err{color:#ffbaa8}#feed time{color:var(--muted)}
 dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border-radius:12px;padding:14px;overflow:auto;max-height:46vh;font:14px/1.5 ui-monospace,Menlo,monospace;white-space:pre;tab-size:4}
+#roster{margin:16px 0;color:var(--muted)}#roster summary{cursor:pointer;color:var(--gold)}#roster p{margin:8px 0 0;line-height:1.55}
 #shut{position:absolute;right:18px;top:18px}
 </style></head>
 <body><header><a href="/" class="brand">REZNIK <b>EDUCATION</b></a><nav><a href="/?teacher">Проверить игру</a><form method="post" action="/admin"><button name="action" value="logout" class="secondary">Выйти</button></form></nav></header>
 <main><h1>Кто что решает</h1><div id="total" role="status">Загружаю…</div>
+<details id="roster"><summary>Группы из аналитики</summary><p role="status"></p></details>
 <div id="filters"><input id="query" type="search" placeholder="Фамилия или имя" aria-label="Поиск"><select id="group" aria-label="Группа"></select><select id="level" aria-label="Уровень"></select><button class="primary" id="csv">Скачать CSV</button></div>
 <div id="tables"></div><h2>Последние ответы</h2><ul id="feed"></ul></main>
 <dialog id="work"><button id="shut" class="round" aria-label="Закрыть">×</button><div id="tries"></div></dialog>
@@ -253,6 +256,21 @@ document.querySelector('main').onclick=async e=>{
 }
 $('#shut').onclick=()=>$('#work').close()
 $('#query').oninput=$('#level').onchange=$('#group').onchange=draw
+$('#roster').ontoggle=async()=>{
+ if(!$('#roster').open)return
+ const note=$('#roster p')
+ note.textContent='Сверяю группы…'
+ try{
+  const r=await fetch('/api/admin?groups=1')
+  if(r.status===401)return endSession()
+  if(!r.ok)throw 0
+  const {groups,total}=await r.json()
+  const entries=Object.entries(groups).sort(([a],[b])=>a.localeCompare(b,'ru',{numeric:true}))
+  const missing=total-entries.reduce((sum,[,n])=>sum+n,0)
+  note.textContent=entries.map(([g,n])=>(/^\d+$/.test(g)?'Группа '+g:g)+' — '+n).join(' · ')+
+   (missing?' · Без полного имени или группы — '+missing:'')
+ }catch{note.textContent='Не удалось связаться с аналитикой. Открой раздел ещё раз.'}
+}
 async function load(){
  if(!document.hidden)try{
   const r=await fetch('/api/admin?data=1');if(r.status===401)return endSession()

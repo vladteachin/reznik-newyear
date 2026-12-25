@@ -1,14 +1,63 @@
 'use strict';
 const rpc = require('./_rpc.js');
 const groups = require('./_groups.js');
+const {createHmac} = require('node:crypto');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const text = (v, n) => String(v ?? '').slice(0, n);
 const actions = {
-  hello: b => ['ny_hello', {p_name: text(b.name, 80), p_group: text(b.group, 20)}],
   ping: b => ['ny_ping', {p_level: text(b.level, 20), p_task: text(b.task, 40)}],
   check: b => ['ny_check', {p_task: text(b.task, 40), p_answer: text(b.answer, 200), p_code: text(b.code, 20000)}],
   solution: b => ['ny_solution', {p_task: text(b.task, 40)}],
 };
+// Несколько учеников могут работать за одним компьютером в школе.
+// Номер записи зависит от браузера и проверенного ФИО, но не от порядка слов или группы.
+function studentId(device, name) {
+  const identity = name.toLowerCase().replaceAll('ё','е');
+  const bytes = createHmac('sha256',process.env.NY_SERVER_KEY)
+    .update('ny-student-v1\0'+device+'\0'+identity).digest().subarray(0,16);
+  bytes[6] = (bytes[6] & 15) | 128;
+  bytes[8] = (bytes[8] & 63) | 128;
+  return bytes.toString('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5');
+}
+
+const requests = new Map();
+function tooMany(req) {
+  const ip = String(req.headers['x-real-ip'] || req.socket?.remoteAddress || 'local');
+  const now = Date.now();
+  let current = requests.get(ip);
+  if (!current || current.until <= now) {
+    if (requests.size >= 2048) requests.delete(requests.keys().next().value);
+    requests.set(ip, current = {until:now+60000, count:0});
+  }
+  return ++current.count > 120; // У всего класса может быть один внешний IP.
+}
+
+async function login(req, b, send) {
+  if (tooMany(req)) return send(429, {error:'slow'});
+  const input = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g,' ') : '';
+  if (input.length > 80 || !/^\p{L}[\p{L}'’ʼ‐‑–—-]{1,29}( \p{L}[\p{L}'’ʼ‐‑–—-]{0,29}){0,3}$/u.test(input))
+    return send(400, {error:'invalid'});
+  try {
+    const hint = typeof b.hint === 'string' && b.hint.length<=30 ? b.hint.trim() : '';
+    const {name, group, error} = await groups.find(input,hint);
+    if (['need_name','need_group','ambiguous','missing','invalid'].includes(error)) return send(400,{error});
+    if (typeof name !== 'string' || name.length>80 || !/^[\p{L}' -]{2,80}$/u.test(name) ||
+        typeof group !== 'string' || !group || group.length>20) throw Error();
+    const single = !name.includes(' ');
+    if (single && !hint) return send(400,{error:'need_group'});
+    const sid = studentId(b.sid, single ? name+'#'+group : name);
+    // В действующей базе два обязательных слова. Прочерк означает отсутствие фамилии.
+    const {solved} = await rpc('ny_hello',{p_sid:sid,p_name:single ? name+' —' : name,p_group:group});
+    if (!Array.isArray(solved)) throw Error();
+    if (single) return send(200,{sid,solved,name,first:name,group});
+    const [first, last] = name.split(' '), full = input.includes(' ');
+    // При входе по фамилии не раскрываем другие части ФИО и группу.
+    // Имя для персонального поздравления доступно после решения семи задач.
+    return send(200,{sid,solved,name:full ? first+' '+last : last,
+      first:full || solved.length>=7 ? first : '',group:full ? group : ''});
+  } catch { return send(503,{error:'offline'}); }
+}
+
 async function body(req) {
   if (req.body !== undefined) return typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
   const parts = [];
@@ -30,6 +79,7 @@ module.exports = async function game(req, res) {
   if (req.method !== 'POST') return send(405, {error: 'method'});
   let b;
   try { b = await body(req); } catch { return send(400, {error: 'body'}); }
+  if (b?.a === 'hello' && typeof b.sid === 'string' && uuid.test(b.sid)) return login(req,b,send);
   const make = b && Object.hasOwn(actions, b.a) && actions[b.a];
   if (!make || !uuid.test(b.sid)) return send(400, {error: 'request'});
   const [name, args] = make(b);

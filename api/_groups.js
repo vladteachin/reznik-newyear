@@ -26,4 +26,4 @@ async function status() {
   }).finally(()=>{pending=null});
   return pending;
 }
-module.exports = {status, find:name=>query({action:'find',name})};
+module.exports = {status, find:(name,hint)=>query({action:'find',name,hint})};
