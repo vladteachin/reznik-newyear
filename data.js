@@ -21,8 +21,11 @@ const teacher={keys:null,misses:{},opened:new Set(),
 const store=(()=>{
  const spare=new Map()
  return {
-  get(name){try{return localStorage.getItem(name)}catch{return spare.get(name)??null}},
-  set(name,value){try{localStorage.setItem(name,value)}catch{spare.set(name,value)}},
+  get(name){
+   if(spare.has(name))return spare.get(name)
+   try{return localStorage.getItem(name)}catch{return null}
+  },
+  set(name,value){try{localStorage.setItem(name,value);spare.delete(name)}catch{spare.set(name,value)}},
   remove(name){spare.delete(name);try{localStorage.removeItem(name)}catch{}}
  }
 })()
@@ -36,16 +39,17 @@ const lessonFor=variant=>Number.isInteger(variant)?levels.find(l=>l.variant===va
 const levelOf=name=>levels.find(l=>l.key===name)||(teacher.keys&&name===demoSet.key?demoSet:null)
 function makePlayer(profile,level){
  const {key:k,set,variant}=levelOf(level)
- return {...profile,test:!!teacher.keys,id:(teacher.keys?'~test':profile.sid)+'.'+k,
-  level:k,set,lesson:!!variant,required:variant?set.length:7}
+ return {...profile,test:!!teacher.keys,id:(teacher.keys?'~test-'+(profile.group||'demo'):profile.sid)+'.'+k,
+  level:k,set,lesson:!!variant,required:variant?set.length:7,
+  goal:Math.min(set.length,profile.goal||set.length)}
 }
 const fresh=(required=7,extra=14)=>({tries:Array(required).fill(0),solved:Array(required).fill(false),
  more:Array(extra).fill(false),reviewed:[],help:[],current:0,last:0,active:false})
-function read(p){
+function read(p,fallback){
  const s=parse(key(p.id),null),n=p.required,extra=p.set.length-n
  const valid=s&&Array.isArray(s.tries)&&s.tries.length===n&&Array.isArray(s.solved)&&s.solved.length===n&&
    Number.isInteger(s.current)&&s.current>=0&&s.current<p.set.length
- if(!valid)return fresh(n,extra)
+ if(!valid)return fallback??fresh(n,extra)
  if(!Array.isArray(s.more)||s.more.length!==extra)s.more=Array(extra).fill(false)
  if(!Array.isArray(s.reviewed))s.reviewed=[]
  if(!Array.isArray(s.help))s.help=[]
@@ -70,7 +74,15 @@ const independent=s=>s.solved.filter(Boolean).length
 const isDone=(s,i)=>i<s.solved.length?s.solved[i]:s.more[i-s.solved.length]
 const isReviewed=(s,i)=>!!s.reviewed?.[i]
 const completed=s=>s.solved.every((ok,i)=>ok||isReviewed(s,i))
-const nextTask=s=>[...s.solved,...s.more].findIndex((ok,i)=>!ok&&!isReviewed(s,i))
+const nextTask=s=>{
+ const n=s.solved.length+s.more.length
+ for(let k=1;k<=n;k++){
+  const i=(s.current+k)%n
+  if(!isDone(s,i)&&!isReviewed(s,i))return i
+ }
+ return -1
+}
+const reachedFinale=(s,p)=>!s.finalSeen&&(independent(s)>=p.goal||completed(s))
 function markDone(s,i,value=true){
  if(i<s.solved.length)s.solved[i]=value
  else s.more[i-s.solved.length]=value
@@ -81,6 +93,7 @@ function markReviewed(s,i){
  s.reviewed[i]=true
 }
 function reconcile(s,p,solved){
+ if(typeof p.finalSeen==='boolean')s.finalSeen=p.finalSeen
  p.set.forEach((task,i)=>{
   if(p.reviews){
    markDone(s,i,solved.includes(task))
@@ -91,15 +104,15 @@ function reconcile(s,p,solved){
  return s
 }
 // Рисунок ёлки использует семь этапов независимо от длины учебного варианта.
-function score(s){
+function score(s,goal=s.solved.length){
  const n=independent(s)
- return n?Math.max(1,Math.floor(7*n/s.solved.length)):0
+ return n?Math.max(1,Math.min(7,Math.floor(7*n/goal))):0
 }
-function toyCount(s,lesson){
+function toyCount(s,lesson,total=s.solved.length){
  if(!lesson)return decor.amount(score(s))
- const solved=independent(s),total=s.solved.length
+ const solved=independent(s)
  if(!solved)return 0
- return solved===total?14:Math.min(13,Math.max(1,Math.round(14*solved/total)))
+ return solved>=total?14:Math.min(13,Math.max(1,Math.round(14*solved/total)))
 }
-const rank=()=>teacher.keys&&!player?.simulate?7:score(state)
-const availableToys=()=>teacher.keys&&!player?.simulate?14:toyCount(state,player?.lesson)
+const rank=()=>teacher.keys&&!player?.simulate?7:score(state,player?.goal)
+const availableToys=()=>teacher.keys&&!player?.simulate?14:toyCount(state,player?.lesson,player?.goal)

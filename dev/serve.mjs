@@ -40,6 +40,7 @@ const salt=randomBytes(16)
 process.env.HNC_TEACHER_AUTH=['v1',salt.toString('hex'),pbkdf2Sync(password,salt,600000,32,'sha256').toString('hex'),randomBytes(32).toString('hex')].join(':')
 const require=createRequire(join(root,'x.js')),game=require('./api/game.js'),admin=require('./api/admin.js')
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.gif':'image/gif','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8','.xlsx':'application/octet-stream','.ods':'application/octet-stream','.xls':'application/octet-stream','.zip':'application/zip'}
+types['.doc']='application/msword'
 createServer(async(req,res)=>{
  try{
   const pth=decodeURIComponent(new URL(req.url,'http://x').pathname).replaceAll('\\','/')

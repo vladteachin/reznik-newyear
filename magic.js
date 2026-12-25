@@ -20,7 +20,7 @@ const magic=(()=>{
   }
   wake()
  }
- function dot(p,a){
+ function dot(p,a,g){
   g.globalAlpha=a;g.fillStyle=p.c;g.beginPath()
   if(p.star){
    const r=p.r*2.3*(.7+.3*Math.sin(p.t*17+p.r*9)),q=r*.2
@@ -32,11 +32,10 @@ const magic=(()=>{
  function tick(t){
   const dt=Math.min(.05,(t-last)/1000);last=t
   g.globalAlpha=1;g.clearRect(0,0,w,h)
-  if(ride)drawRide(t)
   bits=bits.filter(p=>(p.t+=dt)<p.life)
   for(const p of bits){
    p.vy+=p.fall*dt;p.vx*=1-1.3*dt;p.x+=p.vx*dt;p.y+=p.vy*dt
-   dot(p,1-ease(p.t/p.life))
+   dot(p,1-ease(p.t/p.life),g)
   }
   if(ball){
    const u=Math.min(1,(t-ball.start)/ball.span),r=ball.r*(1.7-.7*u)
@@ -48,16 +47,37 @@ const magic=(()=>{
    if(Math.random()<.7)bits.push({x,y,vx:0,vy:20,fall:90,r:2,c:'#fff',t:0,life:.5})
    if(u===1){const hit=ball.hit;ball=null;hit()}
   }
-  if(bits.length||ball||ride)frame=requestAnimationFrame(tick)
+  if(bits.length||ball)frame=requestAnimationFrame(tick)
   else{frame=0;canvas.hidden=true;canvas.width=canvas.height=1}
  }
- // Дед Мороз пролетает над лесом, пока игрок на главной.
+ // На главной весь пролёт, включая искры, находится между фоном и ветвями.
+ const sky=document.querySelector('#homeRide'),skyCtx=sky.getContext('2d')
  function drawRide(t){
-  const u=(t-ride.start)/ride.span
-  if(u>=1||!ride.active()){ride=null;schedule(38000+Math.random()*20000);return}
-  const mobile=w<800,size=mobile?62:104
+  const u=Math.max(0,(t-ride.start)/ride.span)
+  if(!homeOpen()||calm.matches||(u>=1&&!ride.trail.length)){
+   sky.hidden=true;sky.width=sky.height=1;ride=null
+   schedule(38000+Math.random()*20000);return
+  }
+  const w=sky.clientWidth,h=sky.clientHeight,g=skyCtx
+  if(w!==ride.w||h!==ride.h){
+   const ratio=Math.min(devicePixelRatio,1.5,Math.sqrt(4e6/Math.max(1,w*h)))
+   sky.width=Math.round(w*ratio);sky.height=Math.round(h*ratio)
+   g.setTransform(ratio,0,0,ratio,0,0)
+   ride.w=w;ride.h=h;ride.trail=[]
+  }
+  const dt=Math.max(0,Math.min(.06,(t-ride.last)/1000))
+  ride.last=t
+  g.clearRect(0,0,w,h)
+  ride.trail=ride.trail.filter(p=>(p.t+=dt)<p.life)
+  for(const p of ride.trail){
+   p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=p.fall*dt
+   dot(p,1-ease(p.t/p.life),g)
+  }
+  requestAnimationFrame(drawRide)
+  if(u>=1)return
+  const mobile=w<800,size=mobile?Math.min(62,w*.126):Math.min(104,w*.092)
   const from=w+size*3.2,to=mobile?-size*4:w*.36
-  const x=from+(to-from)*u,y=h*(mobile?.20:.25)-Math.sin(u*Math.PI*.8)*h*(mobile?.09:.17)+Math.sin(t/260)*3
+  const x=from+(to-from)*u,y=h*(mobile?.29:.25)-Math.sin(u*Math.PI*.8)*h*(mobile?.13:.15)+Math.sin(t/260)*3
   const alpha=Math.min(1,u*8,mobile?9:(1-u)*5)
   const pose=n=>[n%3*320,Math.floor(n/3)*320,320,320]
   g.save();g.globalAlpha=alpha;g.translate(x,y);g.rotate(.07*Math.cos(u*Math.PI*.8))
@@ -67,7 +87,7 @@ const magic=(()=>{
    g.drawImage(sheet,...pose([1,2,4][Math.floor(t/95+i)%3]),-size*(.98+i*.86),size*.1+gallop*size*.045,size*.92,size*.92)
   }
   g.drawImage(sheet,...pose(0),0,0,size,size);g.restore()
-  if(Math.random()<.75)bits.push({x:x+size*(.4+Math.random()*.6),y:y+size*.93,vx:26,vy:8,fall:34,r:1+Math.random()*1.7,c:gold[Math.floor(Math.random()*3)],t:0,life:1.7,star:Math.random()<.45})
+  if(Math.random()<Math.min(1,dt*46))ride.trail.push({x:x+size*(.4+Math.random()*.6),y:y+size*.93,vx:26,vy:8,fall:34,r:1+Math.random()*1.7,c:gold[Math.floor(Math.random()*3)],t:0,life:1.7,star:Math.random()<.45})
  }
  const homeOpen=()=>!home.hidden&&!document.body.classList.contains('advent')&&!document.hidden
  function schedule(wait){
@@ -76,7 +96,10 @@ const magic=(()=>{
    if(ride)return
    if(!homeOpen()||calm.matches||scrollY>80){schedule(6000);return}
    if(!sheet){sheet=new Image();sheet.onload=()=>schedule(0);sheet.src='art/sleigh.webp';return}
-   ride={start:performance.now(),span:w<800?7000:8500,active:homeOpen};wake()
+   const now=performance.now()
+   sky.hidden=false
+   ride={start:now,last:now,span:sky.clientWidth<800?7000:8500,trail:[]}
+   requestAnimationFrame(drawRide)
   },wait)
  }
  schedule(2200)

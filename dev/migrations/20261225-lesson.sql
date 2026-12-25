@@ -30,11 +30,11 @@ alter table public.ny_finales enable row level security;
 revoke all on public.ny_finales from public;
 
 -- Пока не загружены все закрытые материалы варианта, вход не записывает посещение.
-create or replace function public.ny_lesson_ready(p_key text,p_level text,p_tasks text[])
+create or replace function public.ny_exam_ready(p_key text,p_level text,p_tasks text[])
 returns boolean language plpgsql stable security definer set search_path=public,pg_temp as $$
 begin
   perform ny_guard(p_key);
-  return coalesce(cardinality(p_tasks)>0 and p_level in ('lesson-1','lesson-2','lesson-3','lesson-4')
+  return coalesce(cardinality(p_tasks)>0 and p_level in ('lesson-1','lesson-4')
     and not exists(
       select 1 from unnest(p_tasks) as requested(id)
       where not exists(
@@ -62,9 +62,13 @@ begin
     update ny_students set playing_at=null where sid=p_sid;
   else
     update ny_students s set seen_at=now(),playing_at=now(),level=p_level,task=p_task
-      where s.sid=p_sid and exists(select 1 from ny_tasks t where t.id=p_task and t.level=p_level);
+      where s.sid=p_sid and exists(select 1 from ny_tasks t where t.id=p_task and t.level=p_level)
+        and (p_level not like 'lesson-%' or
+          (p_level='lesson-1' and s.grp in ('1','2','3','4','5','6')) or
+          (p_level='lesson-4' and s.grp='Адаптация'));
   end if;
-  return jsonb_build_object('known',found,'pending',ny_target(p_sid));
+  return jsonb_build_object('known',found,'pending',ny_target(p_sid),
+    'seen',exists(select 1 from ny_finales where sid=p_sid and shown_at is not null));
 end $$;
 
 create or replace function public.ny_show_finales(p_key text) returns jsonb
@@ -80,17 +84,42 @@ begin
   return jsonb_build_object('scheduled',scheduled);
 end $$;
 
--- Только после решения или открытия кода. Повторный запрос из другой вкладки не сработает.
+-- Учитель и личный порог используют одну запись на ученика, даже при двух открытых вкладках.
 create or replace function public.ny_start_finale(p_key text,p_sid uuid,p_task text) returns jsonb
 language plpgsql security definer set search_path=public,pg_temp as $$
+declare goal int; winners int; finished int; total int; issued boolean;
 begin
   perform ny_guard(p_key);
-  update ny_finales f set shown_at=now()
-    where f.sid=p_sid and f.task=p_task and f.shown_at is null and (
-      exists(select 1 from ny_attempts where sid=p_sid and task=p_task and ok)
-      or exists(select 1 from ny_reveals where sid=p_sid and task=p_task)
-    );
-  return jsonb_build_object('start',found);
+  select case when s.grp='1' then 15 when s.grp='3' then 12
+              when s.grp in ('2','4','5','6') then 9 end
+    into goal from ny_students s where s.sid=p_sid for update;
+  if not found or not (exists(select 1 from ny_attempts where sid=p_sid and task=p_task and ok)
+      or exists(select 1 from ny_reveals where sid=p_sid and task=p_task))
+    then return jsonb_build_object('start',false); end if;
+  if exists(select 1 from ny_finales where sid=p_sid and shown_at is not null)
+    then return jsonb_build_object('start',false,'seen',true); end if;
+
+  if ny_target(p_sid) is distinct from p_task then
+    -- Считаем разные задачи общего пробника. Разбор даёт завершение, но не балл.
+    if goal is null or not exists(select 1 from ny_tasks where id=p_task
+           and level='lesson-1' and id like 'lesson-1-exam4-%') then
+      return jsonb_build_object('start',false);
+    end if;
+    select count(*) filter(where won),count(*) filter(where won or reviewed),count(*)
+      into winners,finished,total from (
+       select exists(select 1 from ny_attempts a where a.sid=p_sid and a.task=t.id and a.ok) as won,
+              exists(select 1 from ny_reveals r where r.sid=p_sid and r.task=t.id) as reviewed
+       from ny_tasks t where t.level='lesson-1' and t.id like 'lesson-1-exam4-%'
+      ) progress;
+    if winners<goal and (total<>27 or finished<>total) then
+      return jsonb_build_object('start',false);
+    end if;
+  end if;
+  insert into ny_finales(sid,task,shown_at) values(p_sid,p_task,now())
+    on conflict(sid) do update set task=excluded.task,shown_at=excluded.shown_at
+      where ny_finales.shown_at is null;
+  issued:=found;
+  return jsonb_build_object('start',issued,'seen',true);
 end $$;
 
 create or replace function public.ny_hello(p_key text, p_sid uuid, p_name text, p_group text) returns jsonb
@@ -103,6 +132,7 @@ begin
     on conflict(sid) do update set name=excluded.name, grp=excluded.grp, seen_at=now(), playing_at=null;
   insert into ny_entries(sid) values(p_sid) on conflict do nothing;
   return jsonb_build_object(
+    'finalSeen',exists(select 1 from ny_finales where sid=p_sid and shown_at is not null),
     'solved',coalesce((select jsonb_agg(distinct task) from ny_attempts where sid=p_sid and ok),'[]'::jsonb),
     'missed',coalesce((select jsonb_agg(distinct task) from ny_attempts where sid=p_sid and not ok),'[]'::jsonb),
     'revealed',coalesce((select jsonb_agg(task) from ny_reveals where sid=p_sid),'[]'::jsonb)
@@ -125,9 +155,7 @@ begin
   if not found then raise exception 'unknown task'; end if;
   if t.level like 'lesson-%' and not exists(
     select 1 from ny_students s where s.sid=p_sid and t.level=case
-      when s.grp='1' then 'lesson-1'
-      when s.grp in ('2','4','5','6') then 'lesson-2'
-      when s.grp='3' then 'lesson-3'
+      when s.grp in ('1','2','3','4','5','6') then 'lesson-1'
       when s.grp='Адаптация' then 'lesson-4' end
   ) then raise exception 'unknown task'; end if;
   if length(regexp_replace(coalesce(p_code,''),'\s','','g'))<10 then return jsonb_build_object('error','code'); end if;
@@ -195,7 +223,7 @@ begin
    'feed',(select coalesce(jsonb_agg(f),'[]') from (select a.id,a.sid,s.name,s.grp as "group",a.task,a.answer,a.ok,a.at from ny_attempts a join ny_students s using(sid) order by a.id desc limit 40) f));
 end $$;
 
-revoke all on function public.ny_lesson_ready(text,text,text[]), public.ny_reveal(text,uuid,text), public.ny_show_finales(text),
+revoke all on function public.ny_exam_ready(text,text,text[]), public.ny_reveal(text,uuid,text), public.ny_show_finales(text),
   public.ny_start_finale(text,uuid,text) from public;
 do $$
 declare role_name text;
@@ -206,7 +234,7 @@ begin
         execute format('revoke all on public.ny_entries, public.ny_reveals, public.ny_finales from %I',role_name);
       end if;
       if has_function_privilege(role_name,'public.ny_check(text,uuid,text,text,text)','execute') then
-        execute format('grant execute on function public.ny_lesson_ready(text,text,text[]), public.ny_reveal(text,uuid,text), public.ny_show_finales(text), public.ny_start_finale(text,uuid,text) to %I',role_name);
+        execute format('grant execute on function public.ny_exam_ready(text,text,text[]), public.ny_reveal(text,uuid,text), public.ny_show_finales(text), public.ny_start_finale(text,uuid,text) to %I',role_name);
       end if;
     end if;
   end loop;

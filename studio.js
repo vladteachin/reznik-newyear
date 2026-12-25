@@ -7,7 +7,7 @@ const studio=(()=>{
  let tab=0,index=0,drag=null,feedback='',backScroll=0,preview=false
  const d=()=>state.decor
  const count=()=>availableToys()
- const target=i=>unlock[i]===1?1:Math.ceil(unlock[i]*state.solved.length/7)
+ const target=i=>unlock[i]===1?1:Math.ceil(unlock[i]*(player?.goal||state.solved.length)/7)
  const current=()=>d().items[index]
  const label=()=>count()?d().items.slice(0,count()).filter(item=>item.at===null).length:0
  function button(action,value,content,name,selected=false,attrs=''){
@@ -85,7 +85,7 @@ const studio=(()=>{
  }
  function content(){
   if(rank()<unlock[tab]){
-   const hints=['Гирлянда зажжётся после первой самостоятельной задачи.','Первые игрушки получишь за первую самостоятельную задачу.','Чтобы появился снеговик, реши самостоятельно '+target(2)+' из '+state.solved.length+'.','Чтобы получить подарки, реши самостоятельно '+target(3)+' из '+state.solved.length+'.','Звезда появится, если решишь все основные задачи самостоятельно.']
+   const hints=['Гирлянда зажжётся после первой самостоятельной задачи.','Первые игрушки получишь за первую самостоятельную задачу.','Чтобы появился снеговик, реши самостоятельно '+target(2)+' из '+state.solved.length+'.','Чтобы получить подарки, реши самостоятельно '+target(3)+' из '+state.solved.length+'.','Звезда появится после '+target(4)+' самостоятельных решений.']
    return '<div class="locked">'+lock+'<h3>'+sections[tab]+'</h3><p>'+hints[tab]+'</p></div>'
   }
   if(tab===0)return lightsPanel()

@@ -20,7 +20,7 @@ test('доступны 6 групп, номер нормализуется, тё
  for(const group of ['1','2','3','4','5','6']){
   const a=await post('hello',{name:'Искра',group,variant:99})
   assert.equal(a.group,group)
-  assert.equal(a.variant,[1,2,3,2,2,2][Number(group)-1])
+  assert.equal(a.variant,1)
   assert.ok(a.sid)
   assert.equal(a.pass,undefined)
   assert.deepEqual(await post('clearing',{group},a.sid),{error:'verify'})
@@ -70,7 +70,7 @@ test('в локальной демонстрации поляны доступ �
   assert.equal((await sign('Ёлкина','1')).sid,(await sign('Зоя Елкина','1')).sid)
   assert.equal((await sign('Ёлкинаа','1')).error,'missing')
   for(const [name,group,variant] of [
-   ['Зоя Ёлкина','1',1],['Снежков','2',2],['Снежков','3',3],['Искра','4',2],['Искра','5',2],['Иней-Зима','6',2]
+   ['Зоя Ёлкина','1',1],['Снежков','2',1],['Снежков','3',1],['Искра','4',1],['Искра','5',1],['Иней-Зима','6',1]
   ])assert.equal((await sign(name,group)).variant,variant)
   assert.equal(writes,12)
   globalThis.nyGroups=async()=>{throw Error('offline')}

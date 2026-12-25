@@ -74,27 +74,31 @@ function showTarget(){
  bar.disabled=i===state.current
  bar.onclick=()=>game.querySelector('[data-idx="'+i+'"]')?.click()
 }
-async function startIfReady(p,natural=false){
+async function startIfReady(p,natural=reachedFinale(state,p)){
  if(player!==p||p.finishing||document.body.classList.contains('celebrating'))return true
+ if(state.finalSeen)return false
  const i=p.set.indexOf(p.pending),asked=i>=0&&(isDone(state,i)||isReviewed(state,i))
  if(!natural&&!asked)return false
- if(!natural&&(document.hidden||game.hidden||document.querySelector('dialog[open]')))return false
+ if(document.hidden||game.hidden||document.querySelector('dialog[open]')||!$('#studio').hidden)return false
+ const done=k=>isDone(state,k)||isReviewed(state,k)
+ const k=asked?i:done(state.current)?state.current:p.set.findIndex((_,j)=>done(j))
+ if(k<0)return false
  p.finishing=true
  try{
-  if(asked){
-   try{
-    const reply=await api('startFinale',p.sid,{task:p.pending})
-    if(player!==p)return true
-    if(!reply.start&&!natural){p.pending=null;showTarget();return false}
-   }catch{if(!natural)return false}
-  }
+  // Сервер выдаёт одно разрешение на сцену для обеих причин и всех вкладок.
+  const reply=await api('startFinale',p.sid,{task:p.set[k]})
   if(player!==p)return true
-  p.pending=null
-  state.finalSeen=true
-  persist()
+  if(!reply.start){
+   if(reply.seen){state.finalSeen=true;p.pending=null;persist();showTarget()}
+   return false
+  }
+  p.pending=null;state.finalSeen=true;persist()
   await show.tree()
   if(player===p)celebrate()
   return true
+ }catch{
+  // Сохранённое решение не теряется. Следующий ping повторит запрос.
+  return false
  }finally{p.finishing=false}
 }
 async function ping(){
@@ -106,7 +110,11 @@ async function ping(){
   const result=await api('ping',p.sid,{level:p.level,task})
   if(player!==p||p.finishing)return
   signalFor(p,result)
-  if(p.pending){showTarget();await startIfReady(p)}
+  if(result?.seen&&!state.finalSeen){
+   p.pending=null;state.finalSeen=true;persist();showTarget()
+  }
+  if(p.pending)showTarget()
+  await startIfReady(p)
  }catch{}
 }
 setInterval(ping,10000)
@@ -135,7 +143,7 @@ async function openSolution(i){
   box.classList.remove('confirm-review')
   reviewShell(box,'Разбор задачи')
   const note=isReviewed(state,i)?'<p class="review-note">Разобрано с подсказкой. За эту задачу 0 баллов.</p>':''
-  const finish=completed(state)&&i<p.required||player.pending===id
+  const finish=!state.finalSeen&&(completed(state)||player.pending===id)
   box.insertAdjacentHTML('beforeend',note+solutionText(parts)+'<button class="primary review-return">'+(finish?'К Деду Морозу':'К задачам')+'</button>')
   box.querySelector('.review-return').onclick=()=>box.close()
   box.scrollTop=0
@@ -166,12 +174,12 @@ async function openSolution(i){
    if(player!==p||!box.open)return
    updateReview(i,r.solved)
    signalFor(p,r)
-   const finish=!state.finalSeen&&completed(state)&&i<p.required
+   const finish=reachedFinale(state,p)
    box.oncancel=null
    box.onclose=async()=>{
     if(player!==p)return
     if(await startIfReady(p,finish))return
-    render(false,false)
+    render()
     $('#next')?.focus()
    }
    present(r.solution)
@@ -214,7 +222,7 @@ async function signIn(input,group){
  clearEntryWarning()
  if(!validName(input)||!input.includes(' ')){warning.textContent=entryErrors.invalid;student.focus();return}
  if(!group){warning.textContent=entryErrors.need_group;groupField.focus();return}
- if(!levels.length){showPending(group);return}
+ if(!lessonFor(group==='Адаптация'?4:1)){showPending(group);return}
  button.disabled=student.readOnly=groupField.disabled=true
  button.textContent='Входим в игру…';warning.textContent=''
  try{
@@ -282,7 +290,7 @@ function celebrate(preview=false,still=false){
   '<button id="toStudio" class="link">К примерке</button>':
   (rank()>0?'<button class="link" id="decorate">Перевесить игрушки</button>':'')
  const links=preview?'<a href="./">На главную</a>':
-  '<button id="openCalendar">Прогнозы на ЕГЭ</button><button id="review">'+(nextTask(state)<0?'К задачам':'Решать дальше')+'</button><button id="again">Начать заново</button>'
+  '<button id="openCalendar">Прогнозы на ЕГЭ</button><button class="continue-lesson" id="review">'+(nextTask(state)<0?'К задачам':'Далее')+'</button><button id="again">Начать заново</button>'
  const greeting=Date.now()<new Date(2027,0,1).getTime()?'С наступающим':'С Новым годом'
  game.innerHTML='<article class="letter" aria-labelledby="salutation">'+
   '<h2 id="salutation" tabindex="-1">'+greeting+',<br><em></em></h2>'+
@@ -304,7 +312,7 @@ function celebrate(preview=false,still=false){
  else{
   addGroveLink('.afterword')
   if($('#decorate'))$('#decorate').onclick=()=>studio.open(rank())
-  $('#review').onclick=()=>{const k=nextTask(state);if(k>=0)state.current=k;persist();render(false,false);ping();window.scrollTo(0,0)}
+  $('#review').onclick=()=>{const k=nextTask(state);if(k>=0)state.current=k;persist();render();ping();window.scrollTo(0,0)}
   $('#openCalendar').onclick=()=>calendar.open(()=>celebrate(false,true))
   if(player.reviews){
    $('#again').textContent='На главную'
@@ -364,8 +372,7 @@ function celebrate(preview=false,still=false){
  show(still)
  if(!still)$('#salutation').focus({preventScroll:true})
 }
-function render(won=false,finish=completed(state)&&!state.finalSeen){
- if(finish)return celebrate()
+function render(won=false){
  document.body.classList.remove('celebrating')
  const n=score(state),i=state.current,done=isDone(state,i),review=isReviewed(state,i),more=i>=player.required
  const id=player.set[i],[,title,prompt,files,hint]=bank[id]
@@ -378,32 +385,42 @@ function render(won=false,finish=completed(state)&&!state.finalSeen){
  const helpButton=canSee?'<button type="button" class="link" id="openSolution">Посмотреть разбор</button>':''
  const award=more?'Под ёлку прикатился мандарин.':player.lesson?'Самостоятельно решено '+independent(state)+' из '+player.required+'.':rewards[n-1]
  const message=review?'Ты открыл решение. За эту задачу 0 баллов, награда не начислена.':won?'Верно! '+award:'Эта задача уже решена.'
- const ending=completed(state)&&!more&&won||nextTask(state)<0
- const visit=more?0:player.required===1?7:1+Math.round(6*i/(player.required-1))
+ const ending=nextTask(state)<0
+ const count=independent(state),goal=player.goal
+ const caption=count>=goal?'Все украшения открыты':(state.finalSeen?'Для всех украшений':'До финала')+' · '+count+' из '+goal
+ const progress='<div class="lesson-progress"><div><strong>'+caption+'</strong><span>Решено '+count+' из '+player.required+'</span></div><progress aria-label="Награды за решения" max="'+goal+'" value="'+Math.min(goal,count)+'"></progress></div>'
+ const visit=more?0:Math.min(7,1+Math.floor(6*count/Math.max(1,goal-1)))
  const body='<h2>'+esc(title)+'</h2><div class="prompt">'+prompt+'</div>'+
   (files.length?'<p class="files">'+files.map(([name,url])=>'<a href="'+esc(url)+'" download="'+esc(name)+'">'+esc(name)+'</a>').join('')+'</p>':'')+
-  (done||review?'<div class="'+(review?'review-note':'good')+'" role="status">'+message+'</div><button id="next" class="primary">'+(ending?'К Деду Морозу':'Дальше')+'</button>'+helpButton:
-   '<form id="check" data-task="'+visit+'"><label for="code">Твой код</label><textarea id="code" rows="7" maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Вставь сюда программу, которой решал"></textarea>'+
-   '<div class="answer"><input aria-label="Ответ" placeholder="'+esc(hint)+'" maxlength="100" autocomplete="off"><button class="primary">Проверить</button></div></form><div class="bad" role="status"></div>'+(player.reviews?'':helpButton))
+  (done||review?'<div class="'+(review?'review-note':'good')+'" role="status">'+message+'</div><button id="next" class="primary">'+(ending?'К своей ёлке':'Дальше')+'</button>'+helpButton:
+   '<form id="check" data-task="'+visit+'"><label for="code">Код или ход решения</label><textarea id="code" rows="7" maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Вставь код или опиши, как получил ответ"></textarea>'+
+   '<div class="answer"><input aria-label="Ответ" placeholder="'+esc(hint)+'" maxlength="200" autocomplete="off"><button class="primary">Проверить</button></div></form><div class="bad" role="status"></div>'+(player.reviews?'':helpButton))
  const tabs='<div class="tabs'+(player.lesson?' assigned':'')+'">'+row(0,player.required)+'</div>'+
     (state.more.length?'<div class="tabs more"><span>Добавка</span>'+row(player.required,player.set.length)+'</div>':'')
- game.innerHTML='<div class="row"><strong>'+esc(player.name)+(player.group?'<small>'+esc(groupLabel(player.group))+'</small>':'')+'</strong><span class="links"><button class="link" id="openCalendar">Прогнозы на ЕГЭ</button><button class="link" id="leave">На главную</button></span></div><button hidden id="pendingTask" class="link"></button>'+tabs+'<article class="card">'+body+'</article>'
+ game.innerHTML='<div class="row"><strong>'+esc(player.name)+(player.group?'<small>'+esc(groupLabel(player.group))+'</small>':'')+'</strong><span class="links"><button class="link" id="openCalendar">Прогнозы на ЕГЭ</button><button class="link" id="leave">На главную</button></span></div><button hidden id="pendingTask" class="link"></button>'+progress+tabs+'<article class="card">'+body+'</article>'
  addGroveLink('.links')
  showTarget()
  studio.bind(won)
  winter.show(rank(),state.decor)
  $('#leave').onclick=()=>player.test?location.assign('/admin'):leave()
- $('#openCalendar').onclick=()=>calendar.open(()=>render(false,false))
+ $('#openCalendar').onclick=()=>calendar.open(()=>render())
  if($('#openSolution'))$('#openSolution').onclick=()=>openSolution(i)
- game.querySelectorAll('[data-idx]').forEach(b=>b.onclick=()=>{state.current=Number(b.dataset.idx);persist();render(false,false);ping()})
+ game.querySelectorAll('[data-idx]').forEach(b=>b.onclick=()=>{state.current=Number(b.dataset.idx);persist();render();ping()})
  if(done||review){
-  $('#next').onclick=()=>{const k=nextTask(state);if(ending||k<0)return celebrate();state.current=k;persist();render(false,false);ping()}
+  $('#next').onclick=()=>{const k=nextTask(state);if(ending||k<0)return studio.open(rank());state.current=k;persist();render();ping()}
   return
  }
  const field=$('#check input'),code=$('#code'),note=$('.bad'),button=$('#check .primary')
  code.value=d.code;field.value=d.answer
  if(player.reviews&&canSee)retryOptions(i)
  field.oninput=()=>{d.answer=field.value;saveDrafts()}
+ field.onpaste=e=>{
+  const raw=e.clipboardData?.getData('text')
+  if(!raw||!/[\r\n\t]/.test(raw))return
+  e.preventDefault()
+  field.setRangeText(raw.trim().replace(/\s+/g,' '),field.selectionStart,field.selectionEnd,'end')
+  field.oninput()
+ }
  code.oninput=()=>{d.code=code.value;saveDrafts()}
  code.onkeydown=e=>{
   if(e.key!=='Tab'||e.shiftKey||e.altKey||e.ctrlKey||e.metaKey)return
@@ -412,7 +429,7 @@ function render(won=false,finish=completed(state)&&!state.finalSeen){
  $('#check').onsubmit=async e=>{
   e.preventDefault()
   if(button.disabled)return
-  if(code.value.replace(/\s/g,'').length<10){note.textContent='Сначала вставь свой код, без него ответ не приму.';code.focus();return}
+  if(code.value.replace(/\s/g,'').length<10){note.textContent='Вставь код или напиши ход решения. Нужно хотя бы 10 символов без пробелов.';code.focus();return}
   if(!field.value.trim()){note.textContent='Теперь впиши ответ.';field.focus();return}
   const p=player,data={task:id,answer:field.value.trim(),code:code.value}
   button.disabled=true;note.textContent='Проверяю…'
@@ -438,9 +455,9 @@ function render(won=false,finish=completed(state)&&!state.finalSeen){
   if(r.error){button.disabled=false;note.textContent=r.error==='slow'?'Слишком часто. Подожди немного и попробуй снова.':'Проверь код и ответ, чего-то не хватает.';return}
   if(!more)state.tries[i]++
   if(r.ok){
-   const before=completed(state),previous=availableToys();markDone(state,i);persist()
-   if(!here)return
-   const finish=!state.finalSeen&&completed(state)&&!before
+   const previous=availableToys();markDone(state,i);persist()
+   if(!here){ping();return}
+   const finish=reachedFinale(state,p)
    chime(finish?7:3)
    if(finish){
     if(!p.first&&!p.test)api('hello',deviceId(),{name:p.input,group:p.group}).then(result=>{
@@ -450,7 +467,7 @@ function render(won=false,finish=completed(state)&&!state.finalSeen){
     }).catch(()=>{})
    }
    if(await startIfReady(p,finish))return
-   render(true,false)
+   render(true)
    if(more)magic.mandarin()
    else if(!finish&&availableToys()>previous)magic.toys(state.decor.items.slice(previous,availableToys()).slice(0,3).map(decor.art),$('.card'))
    return
@@ -490,11 +507,12 @@ else if(current&&!new URLSearchParams(location.search).has('teacher')){
  groupField.onchange()
  signIn(saved.name,groupField.value)
 }
-setInterval(()=>{if(player&&!document.hidden){state=read(player);persist()}},20000)
-addEventListener('pagehide',()=>{if(player){state=read(player);persist(false);pauseTask()}})
+// Если браузер временно не может прочитать запись, не обнуляем текущий урок.
+setInterval(()=>{if(player&&!document.hidden){state=read(player,state);persist()}},20000)
+addEventListener('pagehide',()=>{if(player){state=read(player,state);persist(false);pauseTask()}})
 addEventListener('storage',e=>{
  if(!player||e.key!==key(player.id))return
- const s=read(player);decor.init(s)
+ const s=read(player,state);decor.init(s)
  if(s.reviewed.join()!=state.reviewed.join()||s.solved.join()!=state.solved.join()||s.more.join()!=state.more.join()||s.tries.join()!=state.tries.join()||JSON.stringify(s.decor)!==JSON.stringify(state.decor)){
   if(!$('#studio').hidden)studio.close()
   state=s;render()
@@ -510,7 +528,7 @@ teacher.start=async()=>{
   teacher.keys=await r.json()
  }catch{$('#warning').textContent='Режим проверки не открылся. Обнови страницу.';return}
  const bar=document.createElement('aside');bar.id='teacher'
- bar.innerHTML='<b>Режим проверки</b><button data-t="answer">Показать ответ</button><button data-t="solve">Решить эту</button><button data-t="all">Решить все</button><button data-t="schedule">После этой задачи</button><button data-t="finale">Финал</button><button data-t="clear">Сбросить</button><a href="/admin">В админку</a>'
+ bar.innerHTML='<b>Режим проверки</b><button data-t="answer">Показать ответ</button><button data-t="solve">Решить эту</button><button data-t="reach">До финала</button><button data-t="all">Решить все</button><button data-t="schedule">После этой задачи</button><button data-t="finale">Финал</button><button data-t="clear">Сбросить</button><a href="/admin">В админку</a>'
  document.body.append(bar);document.body.classList.add('testing')
  const cheat='print("режим проверки")'
  bar.onclick=e=>{
@@ -520,26 +538,34 @@ teacher.start=async()=>{
   const form=$('#check'),id=player.set[state.current]
   if(act==='answer'||act==='solve'){
    if(!form)return
-   form.querySelector('input').value=teacher.keys[id].answer;if(!$('#code').value)$('#code').value=cheat
+   form.querySelector('input').value=String(teacher.keys[id].answer).replace(/\s+/g,' ');if(!$('#code').value)$('#code').value=cheat
    if(act==='solve')form.requestSubmit()
   }
-  if(act==='all'){state.reviewed=[];state.solved.fill(true);state.more.fill(true);persist();render(false,false)}
+  if(act==='reach'){
+   for(let j=0;j<player.required&&independent(state)<player.goal;j++){
+    if(!isDone(state,j)&&!isReviewed(state,j)){markDone(state,j);state.current=j}
+   }
+   persist();render();startIfReady(player)
+  }
+  if(act==='all'){state.reviewed=[];state.solved.fill(true);state.more.fill(true);persist();render()}
   if(act==='schedule'){
+   if(state.finalSeen)return
    player.pending=id
-   state.finalSeen=false
    showTarget()
    startIfReady(player)
   }
   if(act==='finale')celebrate(false)
   if(act==='clear'){store.remove(key(player.id));store.remove(draftKey());teacher.misses={};teacher.opened.clear();player.pending=null;enter(player)}
  }
- const variant=Number(new URLSearchParams(location.search).get('teacher'))
- const selected=lessonFor(variant)||levels[0]||demoSet
+ const group=groupNumber(new URLSearchParams(location.search).get('group'))||'2'
+ const selected=lessonFor(group==='Адаптация'?4:1)||demoSet
+ const goal=selected===demoSet||group==='Адаптация'?selected.set.length:group==='1'?15:group==='3'?12:9
  if(!selected.set.every(id=>teacher.keys[id])){
-  $('#warning').textContent='Ответы к этому варианту ещё не загружены.'
-  return
+  bar.querySelector('b').textContent='Демо без ключей'
+  bar.querySelector('[data-t="answer"]').hidden=true
+  for(const id of selected.set)teacher.keys[id]={answer:'демонстрация',solution:[{text:'Разбор появится после согласования.'}]}
  }
- const preview={name:selected===demoSet?'Демонстрация':selected.title,first:'Учитель',group:'',sid:'test',reviews:true,simulate:true}
+ const preview={name:'Проверка',first:'Учитель',group,goal,sid:'test',reviews:true,simulate:true}
  enter(makePlayer(preview,selected.key))
 }
 if(new URLSearchParams(location.search).has('teacher'))teacher.start()

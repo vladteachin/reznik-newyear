@@ -17,12 +17,12 @@ const start=(sid,task)=>post('startFinale',{task},sid)
 const data=async()=>await (await admin('/api/admin?data=1')).json()
 const command=()=>({method:'POST',headers:{'X-HNC-Action':'finales'},body:new URLSearchParams({action:'finales',confirm:'yes'})})
 const send=async()=>await (await admin('/api/admin',command())).json()
-test('проверка связи ничего не записывает, шесть групп и адаптация получают четыре варианта',async()=>{
+test('проверка связи ничего не записывает, шесть групп и адаптация получают общий вариант и отдельную адаптацию',async()=>{
  assert.deepEqual(await(await request('/api/game?ready=1')).json(),{ready:true})
  assert.equal((await data()).students.length,0)
  const ids=new Set()
  const device=randomUUID()
- for(const [group,expected] of [['1',1],['2',2],['3',3],['4',2],['5',2],['6',2],['Адаптация',4]]){
+ for(const [group,expected] of [['1',1],['2',1],['3',1],['4',1],['5',1],['6',1],['Адаптация',4]]){
   const u=await hello('Ученик Примерный',group,device)
   assert.equal(u.group,group);assert.equal(u.variant,expected)
   assert.equal(u.pass,undefined);ids.add(u.sid)
@@ -102,9 +102,9 @@ test('рабочий вход не записывает посещение до 
  let ready=false
  modules['./_rpc.js']=async(name,args)=>{
   calls.push(name)
-  if(name==='ny_lesson_ready'){
-   assert.equal(args.p_level,'lesson-2')
-   assert.deepEqual(args.p_tasks,['lesson-2-1'])
+  if(name==='ny_exam_ready'){
+   assert.equal(args.p_level,'lesson-1')
+   assert.deepEqual(args.p_tasks,['lesson-1-1'])
    return ready
   }
   assert.equal(name,'ny_hello')
@@ -122,17 +122,17 @@ test('рабочий вход не записывает посещение до 
  assert.deepEqual(await run(),[409,'pending'])
  assert.deepEqual(await run({a:'check',task:'v3-1'}),[409,'pending'])
  assert.deepEqual(calls,[])
- lessons.push({key:'lesson-2',variant:2,set:['lesson-2-1']})
+ lessons.push({key:'lesson-1',variant:1,set:['lesson-1-1']})
  assert.deepEqual(await run(),[409,'pending'])
- assert.deepEqual(calls,['ny_lesson_ready'])
+ assert.deepEqual(calls,['ny_exam_ready'])
  ready=true
- assert.deepEqual(await run(),[200,2])
- assert.deepEqual(calls,['ny_lesson_ready','ny_lesson_ready','ny_hello'])
+ assert.deepEqual(await run(),[200,1])
+ assert.deepEqual(calls,['ny_exam_ready','ny_exam_ready','ny_hello'])
 })
 test('после входа сразу открывается назначенный вариант, пустая группа не получает запасных задач',async()=>{
- const groupMap=[['1',1],['2',2],['3',3],['4',2],['5',2],['6',2],['Адаптация',4]]
+ const groupMap=[['1',1],['2',1],['3',1],['4',1],['5',1],['6',1],['Адаптация',4]]
  const sample={bank:{},order:[],rows:[]}
- appendLessons([1,2,3,4].map(variant=>({variant,tasks:[{
+ appendLessons([1,4].map(variant=>({variant,tasks:[{
    id:'lesson-'+variant+'-demo',num:1,title:'Пример',html:'<p>Проверка</p>'}]})),null,sample)
  const src=read('../game.js'),controls={}
  let opened,pending,calls=0
@@ -153,23 +153,23 @@ test('после входа сразу открывается назначенн
   assert.equal(opened?.group,group)
   assert.equal(opened?.set[0],'lesson-'+variant+'-demo')
  }
- opened=null;context.levels=sample.order.slice(0,3)
+ opened=null;context.levels=sample.order.slice(0,1)
  await signIn('Пример Зимний','Адаптация')
  assert.equal(opened,null);assert.equal(pending,'Адаптация')
  context.levels=[]
  await signIn('Пример Зимний','2')
- assert.equal(opened,null);assert.equal(pending,'2');assert.equal(calls,8)
+ assert.equal(opened,null);assert.equal(pending,'2');assert.equal(calls,7)
 })
 test('варианты разной длины, варианты с разборами и финал с нулём баллов',()=>{
  const sample={bank:{},order:[],rows:[]}
- const lengths=[3,5,10,16]
- appendLessons(lengths.map((n,k)=>({variant:k+1,tasks:Array.from({length:n},(_,i)=>({
-   id:'lesson-'+(k+1)+'-'+(i+1),num:i+1,title:'Пример',html:'<p>Пример</p>'}))})),null,sample)
+ const lengths=[3,16]
+ appendLessons(lengths.map((n,k)=>({variant:k?4:1,tasks:Array.from({length:n},(_,i)=>({
+   id:'lesson-'+(k?4:1)+'-'+(i+1),num:i+1,title:'Пример',html:'<p>Пример</p>'}))})),null,sample)
  const context={levels:sample.order}
  const code=read('../data.js')+'\n;({makePlayer,fresh,markReviewed,markDone,completed,independent,score,nextTask,toyCount,lessonFor})'
  const lib=runInNewContext(code,context)
  for(const [k,n] of lengths.entries()){
-   const p=lib.makePlayer({sid:'demo'},lib.lessonFor(k+1).key)
+   const p=lib.makePlayer({sid:'demo'},lib.lessonFor(k?4:1).key)
    assert.equal(p.required,n);assert.ok(p.lesson)
    for(let wins=0;wins<=n;wins++){
     const s=lib.fresh(n,0)
@@ -198,8 +198,8 @@ test('сверка доступа, повторная миграция, врем
   await query("insert into ny_config values('server',$1)",[createHash('sha256').update(secret).digest('hex')])
   for(const id of [sid,other])await query("select ny_hello($1,$2,'Тест Пример','2')",[secret,id])
   await db.exec(sql)
-  await db.exec("insert into ny_tasks(id,level,pos,num,title,answer) values('demo','lesson-2',0,'1','Пример','demo'),('other','lesson-3',0,'2','Другая','demo')")
-  const ready=async ids=>(await query("select ny_lesson_ready($1,'lesson-2',$2) ok",[secret,ids]))[0].ok
+  await db.exec("insert into ny_tasks(id,level,pos,num,title,answer) values('demo','lesson-1',0,'1','Пример','demo'),('other','lesson-4',0,'2','Другая','demo')")
+  const ready=async ids=>(await query("select ny_exam_ready($1,'lesson-1',$2) ok",[secret,ids]))[0].ok
   assert.equal(await ready([]),false)
   assert.equal(await ready(['demo']),false)
   await db.exec(`update ny_tasks set solution='[{"code":"example"}]' where id='demo'`)
@@ -220,5 +220,86 @@ test('сверка доступа, повторная миграция, врем
   assert.ok(rows.every(row=>row.check_duplicate&&!('answer' in row)&&!('code' in row)))
   assert.deepEqual(rows.map(r=>r.points).sort(),[0,1])
   assert.equal((await query(report,['2000-01-01','2001-01-01'])).length,0)
+ }finally{await db.close()}
+})
+
+test('переполнение памяти или отказ чтения не сбрасывают задачу после финала',()=>{
+ let cached=null
+ const localStorage={
+  getItem(){return cached},setItem(){throw Error('quota')}
+ }
+ const lib=runInNewContext(read('../data.js')+'\n;({read,store,key,markDone,nextTask})',{localStorage})
+ const player={id:'demo',required:27,set:Array(27)}
+ const state=lib.read(player)
+ cached=JSON.stringify(state)
+ for(let i=0;i<9;i++)lib.markDone(state,i)
+ state.current=8;state.finalSeen=true
+ lib.store.set(lib.key(player.id),JSON.stringify(state))
+ const saved=lib.read(player)
+ assert.equal(lib.nextTask(saved),9)
+ assert.equal(saved.finalSeen,true)
+ localStorage.setItem=(_,s)=>{cached=s}
+ lib.store.set(lib.key(player.id),JSON.stringify(saved))
+ localStorage.getItem=()=>{throw Error('unavailable')}
+ assert.equal(lib.read(player,saved),saved)
+})
+
+test('единый пробник, три цели и продолжение без повторного финала',async()=>{
+ const rows=JSON.parse(read('lesson-sets.json'))
+ const tasks=rows.find(l=>l.variant===1).tasks
+ assert.equal(tasks.length,27)
+ assert.equal(tasks.flatMap(t=>t.files).length,9)
+ assert.ok(tasks.every(t=>!('answer' in t)&&!('solution' in t)&&!t.html.includes('<summary>Ответ')))
+ const ids=tasks.map(t=>t.id)
+ const lib=runInNewContext(read('../data.js')+'\n;({makePlayer,fresh,markReviewed,markDone,independent,score,nextTask,toyCount,reachedFinale})',
+  {levels:[{variant:1,key:'lesson-1',set:ids}]})
+ const db=new PGlite(),secret=randomUUID()
+ const query=async(q,values=[])=>(await db.query(q,values)).rows
+ try{
+ await db.exec(read('schema.sql'))
+ await query("insert into ny_config values('server',$1)",[createHash('sha256').update(secret).digest('hex')])
+ await query("insert into ny_tasks(id,level,pos,num,title,answer,solution) select id,'lesson-1',num,num::text,'Пример','example','[{\"code\":\"example\"}]' from unnest($1::text[]) with ordinality as x(id,num)",[ids])
+ const claim=async(sid,id)=>(await query("select ny_start_finale($1,$2,$3) r",[secret,sid,id]))[0].r
+ const enter=async(sid,group)=>(await query("select ny_hello($1,$2,'Зимний Пример',$3) r",[secret,sid,group]))[0].r
+ const compare=async(sid,id,answer='example')=>(await query("select ny_check($1,$2,$3,$4,'print(123456)') r",[secret,sid,id,answer]))[0].r
+ const command=async()=>(await query("select ny_show_finales($1) r",[secret]))[0].r
+ const pingTask=async(sid,id)=>(await query("select ny_ping($1,$2,'lesson-1',$3) r",[secret,sid,id]))[0].r
+ const groups=(await import('../api/_groups.js')).default
+ for(const [group,goal] of [['1',15],['3',12],['2',9],['4',9],['5',9],['6',9]]){
+  const sid=randomUUID(),u={sid,variant:groups.variant(group),goal:groups.goal(group),...await enter(sid,group)}
+  assert.equal(u.variant,1);assert.equal(u.goal,goal);assert.equal(u.finalSeen,false)
+  const p=lib.makePlayer(u,'lesson-1'),s=lib.fresh(27,0)
+  assert.equal(p.goal,goal)
+  await compare(sid,ids[0],'wrong');await query('select ny_reveal($1,$2,$3)',[secret,sid,ids[0]]);lib.markReviewed(s,0)
+  assert.equal(lib.toyCount(s,true,goal),0)
+  for(let n=1;n<=goal;n++){
+   // Разносим тестовые попытки во времени, как во время урока.
+   await query("update ny_attempts set at=now()-interval '1 minute' where sid=$1",[sid])
+   const r=await compare(sid,ids[n])
+   assert.equal(r.ok,true)
+   s.current=n;lib.markDone(s,n)
+   assert.equal(lib.reachedFinale(s,p),n===goal)
+   assert.equal(lib.score(s,goal)===7,n===goal)
+   assert.equal(lib.toyCount(s,true,goal)===14,n===goal)
+   if(n===goal-1)assert.equal((await claim(sid,ids[n])).start,false)
+  }
+  assert.equal(lib.nextTask(s),goal+1)
+  const race=await Promise.all([claim(sid,ids[goal]),claim(sid,ids[goal])])
+  assert.equal(race.filter(r=>r.start).length,1)
+  s.finalSeen=true
+  assert.equal(lib.reachedFinale(s,p),false)
+  assert.equal((await enter(sid,group)).finalSeen,true)
+  await pingTask(sid,ids[goal+1])
+  assert.equal((await compare(sid,ids[goal+1])).ok,true)
+  assert.equal((await claim(sid,ids[goal+1])).start,false)
+ }
+ const other=randomUUID()
+ await enter(other,'3')
+ await pingTask(other,ids[4])
+ assert.equal((await command()).scheduled,1)
+ assert.equal((await pingTask(other,ids[4])).pending,ids[4])
+ assert.equal((await compare(other,ids[4])).ok,true)
+ assert.equal((await claim(other,ids[4])).start,true)
+ assert.equal((await command()).scheduled,0)
  }finally{await db.close()}
 })

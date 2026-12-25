@@ -233,7 +233,7 @@ td button.ok{background:#105449;color:#bbffe6}td button.err{background:#612f40;c
 #feed .ok{color:#74f1b1}#feed .err{color:#ffbaa8}#feed time{color:var(--muted)}
 dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border-radius:12px;padding:14px;overflow:auto;max-height:46vh;font:14px/1.5 ui-monospace,Menlo,monospace;white-space:pre;tab-size:4}
 #shut{position:absolute;right:18px;top:18px}
-</style><link rel="stylesheet" href="/clearing.css?v=42"></head>
+</style><link rel="stylesheet" href="/clearing.css?v=43"></head>
 <body><header><a href="/" class="brand">REZNIK <b>EDUCATION</b></a><nav>GROVE_ACTION<a id="testLink" href="/?teacher">Проверить игру</a><form method="post" action="/admin"><button name="action" value="logout" class="secondary">Выйти</button></form></nav></header>
 <main><div class="final-tools">
  <div><h1>Кто что решает</h1><div id="total" role="status">Загружаю…</div></div>
@@ -245,7 +245,7 @@ dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border
 <dialog id="finalPrompt" aria-labelledby="finalTitle">
  <h2 id="finalTitle">Показать финалы?</h2>
  <p id="finalCount"></p>
- <p>Дед Мороз появится у каждого после решения текущей задачи или просмотра готового кода. Ошибка не прервёт работу. Остальные задания можно дорешать позже.</p>
+ <p>Команда действует только для тех, кто ещё не видел финал. Дед Мороз появится после решения текущей задачи или просмотра готового кода. Ошибка не прервёт работу. Остальные задания можно дорешать позже.</p>
  <p>Команда действует на все группы, даже если в таблице выбран фильтр.</p>
  <div class="final-buttons"><button id="cancelFinal" class="secondary" autofocus>Отмена</button><button id="confirmFinal" class="primary">Показать финалы</button></div>
 </dialog>
@@ -253,8 +253,8 @@ dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border
 <details id="pendingNames" hidden><summary></summary><p></p></details>
 <div id="tables"></div><h2>Последние ответы</h2><ul id="feed"></ul></main>
 <dialog id="work"><button id="shut" class="round" aria-label="Закрыть">×</button><div id="tries"></div></dialog>
-<script src="/decor.js?v=42"></script><script src="/tree-painter.js?v=42"></script><script src="/clearing.js?v=42"></script>
-<script src="/tasks.js?v=42"></script><script nonce="NONCE_VALUE">
+<script src="/decor.js?v=43"></script><script src="/tree-painter.js?v=43"></script><script src="/clearing.js?v=43"></script>
+<script src="/tasks.js?v=43"></script><script nonce="NONCE_VALUE">
 const expires=EXPIRES_MS,$=q=>document.querySelector(q)
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 function endSession(){document.body.hidden=true;location.replace('/admin')}

@@ -71,7 +71,8 @@ const winter = (() => {
   const center=586+(hasSnow?(look.snowAt===0?-270:270):0)
   x0=w*(mobile ? .5 : hasSnow ? .758 : playing ? .753 : .728)-center*scale
   y0=h*(mobile ? .90 : .896)-1295*scale
-  if(visits.layout({w,h,cx:x0+586*scale,s:scale,top:y0,bw,bx,snowAt:look?.snowAt,fps:Math.min(30,mode.fps)})){
+  if(!playing)scene.parentElement.style.setProperty('--forest-width',bw+'px')
+  if(visits.layout({w,h,cx:x0+586*scale,s:scale,top:y0,bw,bx,snowAt:look?.snowAt,fps:Math.min(30,mode.fps)})||!playing){
    c.clearRect(0,0,w,h)
   }else{
    box(0,0,w,h,'#071730')

@@ -48,9 +48,12 @@ async function login(req, b, send) {
     const lesson=lessons.find(l=>l.variant===variant && l.set.length);
     if (!lesson) return send(409,{error:'pending'});
     try {
-      if (await rpc('ny_lesson_ready',{p_level:lesson.key,p_tasks:lesson.set}) !== true)
+      if (await rpc('ny_exam_ready',{p_level:lesson.key,p_tasks:lesson.set}) !== true)
         return send(409,{error:'pending'});
-    } catch { return send(503,{error:'offline'}); }
+    } catch (e) {
+      if (/ny_exam_ready|schema cache/i.test(e.message)) return send(409,{error:'pending'});
+      return send(503,{error:'offline'});
+    }
   }
   try {
     let name = input, verified = false;
@@ -64,12 +67,12 @@ async function login(req, b, send) {
     const single = !name.includes(' ');
     const sid = studentId(b.sid, name+'#'+group);
     // В действующей базе два обязательных слова. Прочерк означает отсутствие фамилии.
-    const {solved,missed,revealed} = await rpc('ny_hello',{p_sid:sid,p_name:single ? name+' —' : name,p_group:group});
+    const {solved,missed,revealed,finalSeen} = await rpc('ny_hello',{p_sid:sid,p_name:single ? name+' —' : name,p_group:group});
     if (!Array.isArray(solved)) throw Error();
     const [first,last] = name.split(' ');
     const privateFirst = !single && !input.includes(' ');
     const reviews = Array.isArray(revealed) && Array.isArray(missed) ? {revealed,missed} : {};
-    return send(200,{sid,solved,...reviews,group,pass:verified ? clearing.issue(sid,group) : undefined,variant,name:privateFirst ? last : name,
+    return send(200,{sid,solved,...reviews,group,goal:groups.goal(group),finalSeen:!!finalSeen,pass:verified ? clearing.issue(sid,group) : undefined,variant,name:privateFirst ? last : name,
       first:privateFirst && solved.length<7 ? '' : first});
   } catch { return send(503,{error:'offline'}); }
 }

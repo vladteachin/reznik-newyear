@@ -156,7 +156,7 @@ details[open] summary{margin-bottom:8px}
  .afterword{font-size:12px;gap:12px}
 }
 
-.land.has-visits{background:#071730 url(art/village.webp) 92% 0 / var(--forest-width) 100% no-repeat}
+body:not(.playing) .land,.land.has-visits{background:#071730 url(art/village.webp) 92% 0 / var(--forest-width) 100% no-repeat}
 #visitor[data-playing="6"]{z-index:1}
 #visit-demo{max-width:455px}
 #visit-demo h2{font-size:clamp(32px,4vw,62px);margin:14px 0}
@@ -167,7 +167,7 @@ details[open] summary{margin-bottom:8px}
 .visits-list button[aria-pressed=true]{color:var(--gold);border-color:var(--gold);background:#493c3088}
 .visits-list span{min-width:50px;text-align:center;padding:5px;border-radius:10px;color:var(--gold);background:#ffe5b414;font-weight:650}
 @media(max-width:799px){
- .land.has-visits{background-position:88% 0}
+ body:not(.playing) .land,.land.has-visits{background-position:88% 0}
  #visit-demo{margin:auto}
  #visit-demo h2{margin:6px 0 10px}
  #visit-demo p{font-size:15px}
@@ -224,3 +224,27 @@ details[open] summary{margin-bottom:8px}
 
 #pendingTask{display:block;color:var(--gold);font-size:14px;text-align:left;margin:12px 0}
 #pendingTask:disabled{cursor:default;text-decoration:none}
+.lesson-progress{margin-top:13px;font-size:14px;color:#c6d6ee}
+.lesson-progress>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.lesson-progress strong{color:var(--gold);font-weight:600}
+.lesson-progress progress{height:5px;width:100%;margin-top:8px;display:block;appearance:none;border:0;border-radius:8px;background:#ffffff25;overflow:hidden}
+.lesson-progress progress::-webkit-progress-bar{background:transparent}
+.lesson-progress progress::-webkit-progress-value{background:var(--gold);border-radius:8px}
+.lesson-progress progress::-moz-progress-bar{background:var(--gold)}
+#game .tabs.assigned{grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;margin:12px 0}
+#game .tabs.assigned button{height:36px;border-radius:9px}
+#game .afterword .continue-lesson{background:var(--gold);color:#08203b;padding:9px 22px;border-radius:11px;font-weight:650;text-decoration:none}
+#game .afterword .continue-lesson:hover{background:#ffdf8a}
+.testing.celebrating #teacher{display:none}
+@media(prefers-reduced-motion:no-preference){
+ .celebrating #game .continue-lesson{animation:lesson-resume .35s ease 1.8s backwards}
+ @keyframes lesson-resume{from{opacity:0;visibility:hidden;transform:translateY(4px)}to{opacity:1;visibility:visible;transform:none}}
+}
+.prompt{overflow-wrap:anywhere;overflow-x:auto}
+.prompt .expr{font-family:Georgia,serif;font-size:1.04em}
+.prompt .format-help{color:var(--gold)}
+@media(max-width:480px){
+ .lesson-progress{font-size:12px}
+ #game .tabs.assigned{gap:4px}
+ #game .tabs.assigned button{font-size:14px;height:34px}
+}
