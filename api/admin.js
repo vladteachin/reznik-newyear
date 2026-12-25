@@ -3,6 +3,7 @@ const {randomBytes, timingSafeEqual, createHmac, pbkdf2} = require('node:crypto'
 const derive = require('node:util').promisify(pbkdf2);
 const ttl = 8 * 60 * 60;
 const rpc = require('./_rpc.js');
+const clearing = require('./_clearing.js');
 const cookie = '__Host-hnc-teacher';
 const cookieFlags = '; Path=/; HttpOnly; Secure; SameSite=Strict';
 const attempts = new Map();
@@ -104,10 +105,18 @@ module.exports = async function admin(req,res) {
   }
   const expiry=sessionExpiry(req.headers.cookie || '',key);
   if(!expiry) {
-    if(/[?&](data|code|keys)=/.test(req.url)) return page(401,'{"error":"login"}');
+    if(/[?&](data|code|keys|clearing)=/.test(req.url)) return page(401,'{"error":"login"}');
     return page(200,loginPage(''));
   }
   const query=new URL(req.url,'http://x').searchParams;
+  if(query.has('clearing')) {
+    res.setHeader('Content-Type','application/json; charset=utf-8');
+    const group=query.get('group') || '';
+    if(!clearing.enabled()) return page(403,'{"error":"disabled"}');
+    if(group && !/^[1-6]$/.test(group)) return page(400,'{"error":"group"}');
+    try { return res.end(JSON.stringify(await clearing.read(group))); }
+    catch { return page(503,'{"error":"offline"}'); }
+  }
   if(query.has('data') || query.has('code') || query.has('keys')) {
     res.setHeader('Content-Type','application/json; charset=utf-8');
     try {
@@ -119,7 +128,7 @@ module.exports = async function admin(req,res) {
       return res.end('{"error":"offline"}');
     }
   }
-  return page(200,dashboard.replace('EXPIRES_MS',String(expiry)));
+  return page(200,dashboard.replace('EXPIRES_MS',String(expiry)).replace('GROVE_ACTION',clearing.enabled() ? '<button id="openGrove" class="secondary">Общая поляна</button>' : ''));
 };
 
 
@@ -199,16 +208,18 @@ td button.ok{background:#105449;color:#bbffe6}td button.err{background:#612f40;c
 #feed .ok{color:#74f1b1}#feed .err{color:#ffbaa8}#feed time{color:var(--muted)}
 dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border-radius:12px;padding:14px;overflow:auto;max-height:46vh;font:14px/1.5 ui-monospace,Menlo,monospace;white-space:pre;tab-size:4}
 #shut{position:absolute;right:18px;top:18px}
-</style></head>
-<body><header><a href="/" class="brand">REZNIK <b>EDUCATION</b></a><nav><a href="/?teacher">Проверить игру</a><form method="post" action="/admin"><button name="action" value="logout" class="secondary">Выйти</button></form></nav></header>
+</style><link rel="stylesheet" href="/clearing.css?v=40"></head>
+<body><header><a href="/" class="brand">REZNIK <b>EDUCATION</b></a><nav>GROVE_ACTION<a href="/?teacher">Проверить игру</a><form method="post" action="/admin"><button name="action" value="logout" class="secondary">Выйти</button></form></nav></header>
 <main><h1>Кто что решает</h1><div id="total" role="status">Загружаю…</div>
 <div id="filters"><input id="query" type="search" placeholder="Фамилия или имя" aria-label="Поиск"><select id="group" aria-label="Группа"></select><select id="level" aria-label="Уровень"></select><button class="primary" id="csv">Скачать CSV</button></div>
 <div id="tables"></div><h2>Последние ответы</h2><ul id="feed"></ul></main>
 <dialog id="work"><button id="shut" class="round" aria-label="Закрыть">×</button><div id="tries"></div></dialog>
+<script src="/decor.js?v=40"></script><script src="/tree-painter.js?v=40"></script><script src="/clearing.js?v=40"></script>
 <script src="/tasks.js"></script><script nonce="NONCE_VALUE">
 const expires=EXPIRES_MS,$=q=>document.querySelector(q)
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 function endSession(){document.body.hidden=true;location.replace('/admin')}
+if($('#openGrove'))$('#openGrove').onclick=()=>grove.openTeacher($('#group').value,endSession)
 setTimeout(endSession,Math.max(0,expires-Date.now()))
 addEventListener('pageshow',e=>{if(e.persisted)endSession()})
 addEventListener('storage',e=>{if(e.key==='hnc-logout')endSession()})
@@ -254,7 +265,7 @@ document.querySelector('main').onclick=async e=>{
 $('#shut').onclick=()=>$('#work').close()
 $('#query').oninput=$('#level').onchange=$('#group').onchange=draw
 async function load(){
- if(!document.hidden)try{
+ if(!document.hidden&&!grove.isOpen())try{
   const r=await fetch('/api/admin?data=1');if(r.status===401)return endSession()
   if(!r.ok)throw 0
   data=await r.json();draw()

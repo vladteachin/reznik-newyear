@@ -1,6 +1,7 @@
 'use strict';
 const rpc = require('./_rpc.js');
 const groups = require('./_groups.js');
+const clearing = require('./_clearing.js');
 const {createHmac} = require('node:crypto');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const text = (v, n) => String(v ?? '').slice(0, n);
@@ -46,12 +47,13 @@ async function login(req, b, send) {
   const group = groupNumber(b.group);
   if (!group) return send(400,{error:'need_group'});
   try {
-    let name = input;
+    let name = input, verified = false;
     if (process.env.NY_VERIFY_GROUPS === '1') {
       const match = await groups.find(input,group);
       if (['need_name','ambiguous','missing','invalid'].includes(match.error)) return send(400,{error:match.error});
       if (!match.name || match.group !== group) return send(400,{error:'missing'});
       name = match.name;
+      verified = true;
     }
     const single = !name.includes(' ');
     const sid = studentId(b.sid, name+'#'+group);
@@ -60,7 +62,7 @@ async function login(req, b, send) {
     if (!Array.isArray(solved)) throw Error();
     const [first,last] = name.split(' ');
     const privateFirst = !single && !input.includes(' ');
-    return send(200,{sid,solved,group,variant:variantByGroup[group],name:privateFirst ? last : name,
+    return send(200,{sid,solved,group,pass:verified ? clearing.issue(sid,group) : undefined,variant:variantByGroup[group],name:privateFirst ? last : name,
       first:privateFirst && solved.length<7 ? '' : first});
   } catch { return send(503,{error:'offline'}); }
 }
@@ -87,6 +89,11 @@ module.exports = async function game(req, res) {
   let b;
   try { b = await body(req); } catch { return send(400, {error: 'body'}); }
   if (b?.a === 'hello' && typeof b.sid === 'string' && uuid.test(b.sid)) return login(req,b,send);
+  if (b?.a === 'tree' || b?.a === 'clearing') {
+    if (typeof b.sid !== 'string' || !uuid.test(b.sid)) return send(400,{error:'request'});
+    try { return await clearing.student(b,send); }
+    catch { return send(503,{error:'offline'}); }
+  }
   const make = b && Object.hasOwn(actions, b.a) && actions[b.a];
   if (!make || !uuid.test(b.sid)) return send(400, {error: 'request'});
   const [name, args] = make(b);

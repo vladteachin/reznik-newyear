@@ -1,0 +1,92 @@
+/* Зимняя поляна занимает всё окно. У каждой ёлки своя кнопка для мыши, касания и клавиатуры. */
+body.in-grove{overflow:hidden}
+#levels .grove-sharing{font-size:14px;line-height:1.55;color:#cee1f8;max-width:76ch;margin:14px 0 0}
+#levels .grove-sharing+.weather{margin-top:16px}
+.links:has(.grove-link){flex-wrap:wrap;row-gap:6px}
+#grove{
+ position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;
+ color:#f7fbff;background:#0b1c3e;width:100%;height:100dvh;
+ max-width:none;max-height:none;isolation:isolate;overflow:auto;overscroll-behavior:contain;
+}
+#grove[open]{display:flex;flex-direction:column}
+#grove::backdrop{background:#071731}
+#grove::before{
+ content:"";position:fixed;inset:0;pointer-events:none;z-index:-2;
+ background:linear-gradient(180deg,#0613304a,transparent 58%,#98b5de55),url('/art/village.webp') center 48% / cover no-repeat
+}
+#grove .grove-sky{position:relative;text-align:center;padding:clamp(14px,3vh,36px) 4vw 0}
+#grove .grove-bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#grove .grove-state{font-size:13px;font-weight:510;color:#ebf6ff;text-align:left;text-shadow:0 2px 6px #061530}
+#grove .grove-state::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin:0 9px 1px 0;background:#80e7c7;box-shadow:0 0 10px #63e7cf}
+#grove .grove-state.grove-warn::before{background:#ffcf79;box-shadow:0 0 8px #eaab56}
+#grove .grove-close,#grove select{
+ display:inline-flex;align-items:center;gap:13px;white-space:nowrap;line-height:1.35;
+ border:1px solid #e8f4ff4d;border-radius:24px;padding:10px 18px;font:530 14px/1.35 Inter,Arial,sans-serif;
+ background:#0a1c39b8;color:#fff;cursor:pointer
+}
+#grove .grove-close span{font-size:21px;line-height:16px}
+#grove .grove-close:hover,#grove select:hover{color:#ffdc91;border-color:#ffdc91}
+#grove h2{color:#fffcf6;font:400 clamp(46px,min(6.7vw,10vh),90px)/1 Georgia,serif;letter-spacing:-.045em;margin:clamp(0px,1vh,12px) 0 16px;text-shadow:0 3px 22px #041332}
+#grove h2 em{color:#ffda8b;font-weight:400}
+#grove .grove-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 18px;font-size:15px;text-shadow:0 2px 5px #0e1536}
+#grove .grove-group{color:#ffdf9a;font-weight:650}
+#grove .grove-group:empty{display:none}
+#grove select{width:auto;height:auto;padding:7px 12px;color:#ffdf9a}
+#grove option{background:#0b1c3e}
+#grove .grove-controls p{margin:0;color:#ebf6ff}
+#grove .grove-ground{
+ flex:1 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;
+ overflow:clip;isolation:isolate;padding:16px 3vw 4vh
+}
+#grove .grove-ground::before{
+ content:"";position:absolute;inset:28% 0 0;z-index:-1;
+ background:radial-gradient(ellipse at 50% 70%,#e0efff99,transparent 71%),
+ linear-gradient(180deg,transparent 0%,#a7c7ec5e 42%,#c9ddf5cf 84%,#e0edff 100%)
+}
+#grove .grove-notice{
+ justify-self:center;margin:8vh 12px;max-width:480px;padding:20px 24px;
+ font-size:17px;text-align:center;border-radius:24px;background:#071834cb;color:#fff
+}
+#grove .grove-trees{position:relative;max-width:100%;display:flex;justify-content:center;align-items:end;flex-wrap:wrap;row-gap:0}
+#grove .grove-trees:not(:empty)::before{
+ content:"";position:absolute;z-index:-1;pointer-events:none;
+ left:50%;width:106vw;transform:translateX(-50%);top:calc(var(--fir)*.8);bottom:-100vh;
+ background:linear-gradient(180deg,transparent 0,#aac3e7ad calc(var(--fir)*.29),#d5e7fcab calc(var(--fir)*1.6),#89aee3b8 70%),
+ radial-gradient(80% calc(var(--fir)*.34) at 42% calc(var(--fir)*.3),#f3faff77,transparent)
+}
+#grove .fir{
+ display:grid;place-items:center;position:relative;isolation:isolate;
+ width:var(--fir,148px);height:calc(var(--fir,148px)*1.17);flex:none;border:0;padding:0;
+ border-radius:42%;touch-action:manipulation;cursor:pointer;background:none
+}
+#grove .fir:nth-child(3n+1){top:6px}
+#grove .fir:nth-child(3n){top:2px}
+#grove .fir::before{
+ content:"";position:absolute;inset:76% -12% -3%;z-index:-1;
+ background:radial-gradient(ellipse closest-side,#39558099 0%,#7397bd8c 36%,#dcedffd4 60%,#ddecff00 100%)
+}
+#grove .fir canvas{display:block;width:100%;height:auto;transform-origin:50% 90%;transition:transform .23s}
+#grove .fir:is(:focus-visible,:hover){z-index:2;outline:none}
+#grove .fir:is(:focus-visible,:hover) canvas{transform:translateY(-3%) scale(1.055)}
+#grove .fir:focus-visible{outline:2px solid #ffdc91;outline-offset:-3px}
+#grove .grove-tip{
+ position:fixed;z-index:4;pointer-events:none;max-width:min(360px,calc(100vw - 24px));padding:12px 19px;
+ color:#eff6ff;font:500 14px/1.45 Inter,Arial,sans-serif;border:1px solid #e0edff54;
+ background:#071936f7;box-shadow:0 10px 26px #04163242;border-radius:16px;
+ text-align:center;overflow-wrap:anywhere
+}
+#grove .grove-tip b{display:block;font-size:16px;color:#ffdb91;margin-bottom:3px}
+@media(max-width:800px){
+ header:has(#openGrove){flex-wrap:wrap;gap:12px}
+ header:has(#openGrove) nav{flex-wrap:wrap}
+ #grove .grove-sky{padding-top:14px}
+ #grove h2{margin:22px 0 14px}
+ #grove .grove-controls{gap:7px 12px;font-size:14px}
+ #grove .grove-controls p{width:100%}
+ #grove .grove-close{padding:9px 14px}
+ #grove .grove-state{font-size:12px}
+ #grove .grove-ground{padding:14px 3vw 32px}
+}
+@media(prefers-reduced-motion:reduce){
+ #grove .fir canvas{transition:none!important;transform:none!important}
+}

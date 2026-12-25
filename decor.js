@@ -96,7 +96,7 @@ const decor = (() => {
  // На общую поляну передаётся только ёлка. Снеговик остаётся в личной сцене.
  function forClearing(d){
   const {items,shape,palette,pattern,lights,gift,star}=d
-  return {items:items.map(item=>({...item})),shape,palette,pattern,lights,gift,star}
+  return {items:items.map(({kind,color,at})=>({kind,color,at})),shape,palette,pattern,lights,gift,star}
  }
  function art(item){
   const [name,width,images,colors,hues]=sets[item.kind]

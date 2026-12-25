@@ -25,6 +25,7 @@ $('#ok').onclick=$('#close').onclick=()=>rules.close()
 function persist(active=true){
  state.active=active;state.last=Date.now()
  store.set(key(player.id),JSON.stringify(state))
+ if(player.pass&&state.decor)grove.sync(player,state,!active)
 }
 const views=[home,levelScreen,game]
 function view(active){
@@ -96,6 +97,12 @@ function choose(profile){
    const n=score(read(makePlayer(profile,l.key).id))
    return '<button data-level="'+l.key+'"><img src="art/level-'+l.key+'.webp" alt=""><span><b>'+l.title+'</b>'+l.about+(n===7?'<i>Ёлка наряжена</i>':n?'<i>Ёлка тебя ждёт</i>':'')+'</span></button>'
   }).join('')+'</div>'
+ if(profile.pass){
+  const info=document.createElement('p')
+  info.className='grove-sharing'
+  info.textContent='Когда выберешь уровень, преподаватель и ребята из твоей группы увидят на поляне твою ёлку, имя, фамилию и номера решённых заданий.'
+  levelScreen.querySelector('.weather').before(info)
+ }
  $('#rename').onclick=leave
  levelScreen.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>enter(makePlayer(profile,b.dataset.level)))
  view(levelScreen);winter.show(7);levelScreen.querySelector('h2').focus({preventScroll:true})
@@ -143,6 +150,15 @@ $('#login').onsubmit=e=>{
 }
 groupField.oninput=student.oninput=()=>$('#warning').textContent=''
 $('#toCalendar').onclick=()=>calendar.open(()=>winter.show(7))
+function addGroveLink(selector){
+ if(!player?.pass || player.test)return
+ const button=document.createElement('button')
+ button.className='link grove-link'
+ button.textContent='Поляна'
+ button.setAttribute('aria-label','Поляна моей группы')
+ button.onclick=()=>grove.openStudent(player,state)
+ game.querySelector(selector).prepend(button)
+}
 // В примерке используется отдельное состояние без записи в профиль.
 function celebrate(preview=false,still=false){
  document.body.classList.add('celebrating')
@@ -175,6 +191,7 @@ function celebrate(preview=false,still=false){
  $('#replay').onclick=()=>{show(false,true);chime(7)}
  if(preview)$('#toStudio').onclick=()=>studio.tryAll(true)
  else{
+  addGroveLink('.afterword')
   $('#decorate').onclick=()=>studio.open(7)
   $('#review').onclick=()=>{const k=nextTask(state);if(k>=0)state.current=k;persist();render(false,false);window.scrollTo(0,0)}
   if(next)$('#harder').onclick=()=>enter(makePlayer(player,next.key))
@@ -248,6 +265,7 @@ function render(won=false,finish=score(state)===7){
    '<form id="check" data-task="'+(i+1)+'"><label for="code">Твой код</label><textarea id="code" rows="7" maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Вставь сюда программу, которой решал"></textarea>'+
    '<div class="answer"><input aria-label="Ответ" placeholder="'+hint+'" maxlength="100" autocomplete="off"><button class="primary">Проверить</button></div></form><div class="bad" role="status"></div>'+helpButton)
  game.innerHTML='<div class="row"><strong>'+esc(player.name)+(player.group?'<small>группа '+esc(player.group)+'</small>':'')+'</strong><span class="links"><button class="link" id="openCalendar">Прогнозы на ЕГЭ</button><button class="link" id="leave">Сменить уровень</button></span></div><div class="tabs">'+row(0,7)+'</div><div class="tabs more"><span>Добавка</span>'+row(7,21)+'</div><article class="card">'+body+'</article>'
+ addGroveLink('.links')
  studio.bind(won)
  winter.show(rank(),state.decor)
  $('#leave').onclick=()=>choose(player)

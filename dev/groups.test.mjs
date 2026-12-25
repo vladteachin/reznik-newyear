@@ -1,35 +1,18 @@
-import {test,after,before} from 'node:test'
+import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {spawn} from 'node:child_process'
-import {once} from 'node:events'
 import {randomUUID} from 'node:crypto'
-import {createServer} from 'node:net'
-import {fileURLToPath} from 'node:url'
-let child,url,cookie
-const device=randomUUID()
-const request=async (path,options={})=>fetch(url+path,options)
-async function post(a,data={},sid=device){
- const r=await request('/api/game',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a,sid,...data})})
- return r.json()
-}
-before(async()=>{
- const listener=createServer().listen(0,'127.0.0.1')
- await once(listener,'listening')
- const port=listener.address().port
- listener.close()
- child=spawn(process.execPath,[fileURLToPath(new URL('./serve.mjs',import.meta.url)),String(port),'память'],{stdio:['ignore','pipe','inherit'],env:{...process.env,NY_VERIFY_GROUPS:'0'}})
- await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('server exited')})])
- url='http://127.0.0.1:'+port
- const r=await request('/admin',{method:'POST',redirect:'manual',body:new URLSearchParams({password:'test-local-only'})})
- assert.equal(r.status,303)
- cookie=r.headers.get('set-cookie').split(';')[0]
-},{timeout:30000})
-after(()=>child?.kill())
+import {localServer} from './test-server.mjs'
+const {post,device,request,admin}=localServer(false)
+test('локальный сервер открывает игру и скрывает вспомогательные файлы',async()=>{
+ for(const path of ['/','/game.js','/art/tree.webp'])assert.equal((await request(path)).status,200,path)
+ for(const path of ['/dev/schema.sql','/dev/tasks-text.json','/api/game.js','/dev/serve.mjs','/node_modules/pkg/index.js'])
+  assert.equal((await request(path)).status,404,path)
+})
 test('пустая группа, другой формат и номера вне диапазона отклоняются до записи',async()=>{
  for(const group of [undefined,'','0','7','11','2.1','класс 1','Адаптация',{},['1']])
   assert.deepEqual(await post('hello',{name:'Искра',group}),{error:'need_group'})
  assert.deepEqual(await post('hello',{name:'<test>',group:'1'}),{error:'invalid'})
- const rows=await (await request('/api/admin?data=1',{headers:{cookie}})).json()
+ const rows=await (await admin('/api/admin?data=1')).json()
  assert.equal(rows.students.length,0)
 })
 test('доступны 6 групп, номер нормализуется, тёзки не смешиваются',async()=>{
@@ -39,11 +22,13 @@ test('доступны 6 групп, номер нормализуется, тё
   assert.equal(a.group,group)
   assert.equal(a.variant,[1,2,3,2,2,2][Number(group)-1])
   assert.ok(a.sid)
+  assert.equal(a.pass,undefined)
+  assert.deepEqual(await post('clearing',{group},a.sid),{error:'verify'})
   ids.add(a.sid)
   assert.equal((await post('hello',{name:'искра',group:' Группа № 0'+group+' '})).sid,a.sid)
  }
  assert.equal(ids.size,6)
- const rows=await (await request('/api/admin?data=1',{headers:{cookie}})).json()
+ const rows=await (await admin('/api/admin?data=1')).json()
  assert.equal(rows.students.length,6)
  assert.ok(rows.students.every(s=>s.name==='искра —'&&ids.has(s.sid)))
 })
@@ -80,9 +65,18 @@ test('если сверка включена, группа должна совп
   assert.equal((await sign('Искра','6')).error,'missing')
   assert.equal((await sign('Искра','5')).group,'5')
   assert.equal((await sign('Елкина','1')).group,'1')
+  assert.equal((await sign('Морозова','1')).error,'need_name')
+  assert.equal((await sign('Морозова Злата','1')).first,'Злата')
+  assert.equal((await sign('Ёлкина','1')).first,'')
+  assert.equal((await sign('Ёлкина','1')).sid,(await sign('Зоя Елкина','1')).sid)
+  assert.equal((await sign('Ёлкинаа','1')).error,'missing')
+  for(const [name,group,variant] of [
+   ['Зоя Ёлкина','1',1],['Снежков','2',2],['Снежков','3',3],['Искра','4',2],['Искра','5',2],['Иней-Зима','6',2]
+  ])assert.equal((await sign(name,group)).variant,variant)
+  assert.equal(writes,12)
   globalThis.nyGroups=async()=>{throw Error('offline')}
   assert.equal((await sign('Искра','5')).error,'offline')
-  assert.equal(writes,2)
+  assert.equal(writes,12)
  }finally{
   delete globalThis.nyGroups;delete globalThis.nyRpc
   if(oldKey===undefined)delete process.env.NY_SERVER_KEY;else process.env.NY_SERVER_KEY=oldKey
