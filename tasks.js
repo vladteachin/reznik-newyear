@@ -11,7 +11,7 @@ const levels=[
  {
   "key": "lesson-1",
   "variant": 1,
-  "title": "Пробник № 4 · Группы 1–6",
+  "title": "Группы 1–6",
   "art": "easy",
   "about": "Задач в варианте — 27",
   "set": [

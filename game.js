@@ -128,7 +128,7 @@ function updateReview(i,solved){
 function openSolution(i){
  const p=player,id=p.set[i],confirm=p.reviews&&!isDone(state,i)&&!isReviewed(state,i)
  solutionCard.open($('#solution'),{
-  num:bank[id][0],confirm,draft:draft(id),question:game.querySelector('.prompt'),
+  num:bank[id][0],confirm,question:game.querySelector('.prompt'),
   async load(){
    let parts
    if(confirm){

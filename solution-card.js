@@ -4,11 +4,10 @@ const solutionCard=(()=>{
   close:'M6 6l12 12M6 18L18 6',
   book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
   code:'M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18',
-  edit:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',
   copy:'M8 8h12v13H8zM15 5V3H4v13h1',
   zoom:'M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6',
   back:'M20 12H4m7-7-7 7 7 7',next:'M4 12h16m-7-7 7 7-7 7',
-  down:'M6 9l6 6 6-6',tick:'M4 12l5 5L20 6',
+  list:'M3 5h1M3 12h1M3 19h1M8 5h13M8 12h13M8 19h13',tick:'M4 12l5 5L20 6',
   file:'M14 2H5v20h14V7l-5-5v5h5M9 12h6m-6 4h4'
  }
  const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'
@@ -75,30 +74,37 @@ const solutionCard=(()=>{
   return '<div class="rc-sky">'+closeButton+'<div class="rc-label">Задание № '+escape(num)+'</div><h2 id="solutionTitle">'+title+'</h2>'+status+'</div>'
  }
  function show(box,options,result){
-  const {num,draft,question}=options
+  const {num,question}=options
   const {parts,reviewed,finish}=result
   const steps=sections(parts),answer=parts.find(b=>b.final)?.text
   const programs=steps.flatMap(s=>s.blocks.filter(b=>b.code).map(b=>({title:s.title,code:b.code})))
-  const views=[['steps','book','Разбор']]
+  const views=[]
+  if(question)views.push(['question','file','Условия'])
+  views.push(['steps','book','Разбор'])
   if(programs.length)views.push(['programs','code','Код'])
-  if(question)views.push(['question','file','Условие'])
-  if(draft?.code||draft?.answer)views.push(['draft','edit','Моя попытка'])
   const status=reviewed?'0 баллов · без награды':result.solved?'Решено самостоятельно':''
   const tag=status?'<span class="rc-mark '+(reviewed?'':'rc-solved')+'">'+status+'</span>':''
   box.className='rc-reader'
   box.innerHTML=header(num,'Решение',tag)+
    '<div class="rc-views" role="group" aria-label="Материалы задания">'+views.map(([key,pic,text])=>
     '<button type="button" data-view="'+key+'" aria-controls="rcContent">'+icon(pic)+text+'</button>').join('')+'</div>'+
-   '<div class="rc-content" id="rcContent" tabindex="0" role="region" aria-label="Материалы решения"></div>'+
+   '<div class="rc-body"><div class="rc-steps" id="rcSteps" role="group" aria-label="Шаги решения" hidden>'+
+   steps.map((step,i)=>'<button type="button" data-step="'+i+'" aria-controls="rcContent" aria-label="Шаг '+(i+1)+'. '+escape(step.title)+'">'+
+    '<span class="rc-num">'+(i+1)+'</span><span class="rc-name">'+escape(step.title)+'</span></button>').join('')+'</div>'+
+   '<div class="rc-content" id="rcContent" tabindex="0" role="region" aria-label="Материалы решения"></div></div>'+
    '<div class="rc-foot"></div>'
   const content=box.querySelector('.rc-content'),foot=box.querySelector('.rc-foot')
+  const outline=box.querySelector('.rc-steps'),buttons=outline.querySelectorAll('[data-step]')
   const positions=new Map()
   let page=0,mode='steps',current=''
   const final=answer?'<div class="rc-answer"><strong>Ответ</strong><samp>'+escape(answer)+'</samp></div>':''
   function paint(view,index=page,focus=true){
    if(current)positions.set(current,content.scrollTop)
-   mode=view;page=index;current=mode+':'+page
+   mode=view;page=index;current=mode==='steps'?'step:'+page:mode
    for(const button of box.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed',String(button.dataset.view===view))
+   outline.classList.remove('rc-expanded')
+   outline.hidden=mode!=='steps'||steps.length<2
+   for(const button of buttons)button.setAttribute('aria-current',Number(button.dataset.step)===page?'step':'false')
    const step=steps[page],last=page===steps.length-1
    const title=s=>'<h3>'+escape(s)+'</h3>'
    if(mode==='steps'){
@@ -115,25 +121,39 @@ const solutionCard=(()=>{
      img.replaceWith(trigger);trigger.append(img)
     }
     content.append(clone)
-   }else{
-    content.innerHTML=title('Моя попытка')+(draft.code?source(draft.code,'Ход решения'):'')+
-     (draft.answer?'<div class="rc-result"><b>Мой ответ</b><samp>'+escape(draft.answer)+'</samp></div>':'')+final
    }
-   const picker=steps.length>1?'<label class="rc-pick">Шаг '+(page+1)+' из '+steps.length+icon('down')+
-    '<select aria-label="Перейти к шагу">'+steps.map((s,i)=>'<option value="'+i+'" '+(i===page?'selected':'')+'>'+(i+1)+'. '+escape(s.title)+'</option>').join('')+'</select></label>':''
    const done=finish?'К Деду Морозу':'К задаче'
-   foot.innerHTML=mode==='steps'?
-    '<button class="rc-prev" type="button" '+(!page?'disabled':'')+' aria-label="Предыдущий шаг">'+icon('back')+'<span>Назад</span></button>'+picker+
-    '<button type="button" class="primary rc-next">'+(last?done:'Далее')+icon('next')+'</button>':
-    '<button type="button" class="rc-prev">'+icon('back')+'К разбору</button><button type="button" class="primary rc-exit">'+done+'</button>'
-   if(steps.length===1&&mode==='steps')foot.querySelector('.rc-prev').style.visibility='hidden'
-   if(foot.querySelector('select'))foot.querySelector('select').onchange=e=>paint('steps',Number(e.target.value))
-   foot.querySelector('.rc-prev').onclick=()=>paint('steps',mode==='steps'?page-1:page)
-   foot.querySelector('.primary').onclick=()=>mode==='steps'&&!last?paint('steps',page+1):box.close()
+   const back=mode==='question'?done:mode==='programs'?'К разбору':page?'Назад':'К условиям'
+   const next=mode==='question'?'К разбору':mode==='steps'&&!last?'Далее':done
+   const counter=outline.hidden?'':'<span class="rc-count">Шаг '+(page+1)+' из '+steps.length+'</span>'+
+    '<button type="button" class="rc-all" aria-controls="rcSteps" aria-expanded="false">'+icon('list')+'Все шаги</button>'
+   foot.innerHTML='<button class="rc-prev" type="button" aria-label="'+back+'">'+icon('back')+'<span>'+back+'</span></button>'+counter+
+    '<button type="button" class="primary rc-next">'+next+icon('next')+'</button>'
+   const prev=foot.querySelector('.rc-prev'),toggle=foot.querySelector('.rc-all')
+   if(mode==='steps'&&!page&&!question)prev.hidden=true
+   prev.onclick=()=>{
+    if(mode==='question')box.close()
+    else if(mode==='programs')paint('steps')
+    else if(page)paint('steps',page-1)
+    else paint('question')
+   }
+   foot.querySelector('.primary').onclick=()=>{
+    if(mode==='question')paint('steps')
+    else if(mode==='steps'&&!last)paint('steps',page+1)
+    else box.close()
+   }
+   if(toggle)toggle.onclick=()=>{
+    const expanded=outline.classList.toggle('rc-expanded')
+    toggle.setAttribute('aria-expanded',String(expanded))
+    toggle.innerHTML=icon(expanded?'close':'list')+(expanded?'Свернуть':'Все шаги')
+    if(expanded)buttons[page].focus()
+   }
    content.setAttribute('aria-label',mode==='steps'?'Шаг '+(page+1)+' из '+steps.length+'. '+step.title:content.querySelector('h3').textContent)
    content.scrollTop=positions.get(current)||0
+   if(!outline.hidden)buttons[page].scrollIntoView({block:'nearest',inline:'nearest'})
    if(focus)content.focus({preventScroll:true})
   }
+  for(const button of buttons)button.onclick=()=>paint('steps',Number(button.dataset.step))
   for(const btn of box.querySelectorAll('[data-view]'))btn.onclick=()=>paint(btn.dataset.view,page,false)
   content.onclick=e=>{
    const b=e.target.closest('button')
@@ -141,7 +161,7 @@ const solutionCard=(()=>{
    if(b?.classList.contains('rc-image'))enlarge(b.querySelector('img'))
   }
   box.querySelector('.rc-close').onclick=()=>box.close()
-  paint('steps')
+  paint(views[0][0])
  }
  function open(box,options){
   if(box.open)return

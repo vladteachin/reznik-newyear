@@ -47,7 +47,7 @@ function student(){
 test('Отмена сохраняет попытку и не запрашивает материалы',async()=>{
  const s=student(),view=s.open()
  assert.equal(view.confirm,true)
- assert.equal(view.draft,s.draft)
+ assert.equal('draft' in view,false)
  await view.onClose(false)
  assert.deepEqual(s.events,['#check input'])
  assert.equal(s.draft.code,'черновик')
