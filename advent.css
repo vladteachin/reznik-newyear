@@ -153,7 +153,10 @@ body.advent.advent main{width:68%;max-width:1160px;margin:0 auto;padding:0 0 5vh
 #solution p{line-height:1.6}#solution img[src$=".svg"]{width:min(440px,100%)}
 
 /* Группа, добавка, лайфхаки */
-#groupCheck{margin-top:14px}#groupHint{padding-left:18px}#hint{font-size:14px;line-height:1.45;color:#d9e8fb;margin:10px 0 0}#start:disabled{opacity:.8;cursor:wait}
+#login .second{margin-top:14px}
+#groupHelp{font-size:14px;line-height:1.4;color:#d9e8fb;margin:8px 0 0;text-wrap:pretty}
+@media(min-width:800px) and (max-height:800px){#login{margin-top:20px}#groupHelp{font-size:13px}}
+#start:disabled{opacity:.8;cursor:wait}
 .row strong small{display:block;font-weight:400;font-size:13px;color:#cfe0f5}
 .tabs button{font-size:15px;padding:0 2px}
 .tabs.more{display:grid;grid-template-columns:repeat(7,1fr);gap:6px 8px;margin:-6px 0 18px}.tabs.more span{grid-column:1/-1;font-size:14px;color:#cfe0f5}

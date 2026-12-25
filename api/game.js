@@ -10,7 +10,7 @@ const actions = {
   solution: b => ['ny_solution', {p_task: text(b.task, 40)}],
 };
 // Несколько учеников могут работать за одним компьютером в школе.
-// Номер записи зависит от браузера и проверенного ФИО, но не от порядка слов или группы.
+// Номер группы отделяет тёзок, в том числе тех, у кого в журнале нет фамилии.
 function studentId(device, name) {
   const identity = name.toLowerCase().replaceAll('ё','е');
   const bytes = createHmac('sha256',process.env.NY_SERVER_KEY)
@@ -32,29 +32,34 @@ function tooMany(req) {
   return ++current.count > 120; // У всего класса может быть один внешний IP.
 }
 
+function groupNumber(value) {
+  if (typeof value !== 'string' || value.length > 20) return '';
+  return /^(?:(?:группа|гр\.?)\s*)?[№#]?\s*0?([1-6])$/iu.exec(value.trim())?.[1] || '';
+}
 async function login(req, b, send) {
   if (tooMany(req)) return send(429, {error:'slow'});
-  const input = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g,' ') : '';
-  if (input.length > 80 || !/^\p{L}[\p{L}'’ʼ‐‑–—-]{1,29}( \p{L}[\p{L}'’ʼ‐‑–—-]{0,29}){0,3}$/u.test(input))
+  const input = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g,' ').replace(/[‐‑–—]/g,'-').replace(/[’ʼ]/g,"'") : '';
+  if (input.length > 80 || !/^\p{L}[\p{L}'-]{1,29}( \p{L}[\p{L}'-]{0,29}){0,3}$/u.test(input))
     return send(400, {error:'invalid'});
+  const group = groupNumber(b.group);
+  if (!group) return send(400,{error:'need_group'});
   try {
-    const hint = typeof b.hint === 'string' && b.hint.length<=30 ? b.hint.trim() : '';
-    const {name, group, error} = await groups.find(input,hint);
-    if (['need_name','need_group','ambiguous','missing','invalid'].includes(error)) return send(400,{error});
-    if (typeof name !== 'string' || name.length>80 || !/^[\p{L}' -]{2,80}$/u.test(name) ||
-        typeof group !== 'string' || !group || group.length>20) throw Error();
+    let name = input;
+    if (process.env.NY_VERIFY_GROUPS === '1') {
+      const match = await groups.find(input,group);
+      if (['need_name','ambiguous','missing','invalid'].includes(match.error)) return send(400,{error:match.error});
+      if (!match.name || match.group !== group) return send(400,{error:'missing'});
+      name = match.name;
+    }
     const single = !name.includes(' ');
-    if (single && !hint) return send(400,{error:'need_group'});
-    const sid = studentId(b.sid, single ? name+'#'+group : name);
+    const sid = studentId(b.sid, name+'#'+group);
     // В действующей базе два обязательных слова. Прочерк означает отсутствие фамилии.
     const {solved} = await rpc('ny_hello',{p_sid:sid,p_name:single ? name+' —' : name,p_group:group});
     if (!Array.isArray(solved)) throw Error();
-    if (single) return send(200,{sid,solved,name,first:name,group});
-    const [first, last] = name.split(' '), full = input.includes(' ');
-    // При входе по фамилии не раскрываем другие части ФИО и группу.
-    // Имя для персонального поздравления доступно после решения семи задач.
-    return send(200,{sid,solved,name:full ? first+' '+last : last,
-      first:full || solved.length>=7 ? first : '',group:full ? group : ''});
+    const [first,last] = name.split(' ');
+    const privateFirst = !single && !input.includes(' ');
+    return send(200,{sid,solved,group,name:privateFirst ? last : name,
+      first:privateFirst && solved.length<7 ? '' : first});
   } catch { return send(503,{error:'offline'}); }
 }
 

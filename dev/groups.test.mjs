@@ -17,7 +17,7 @@ before(async()=>{
  await once(listener,'listening')
  const port=listener.address().port
  listener.close()
- child=spawn(process.execPath,[fileURLToPath(new URL('./serve.mjs',import.meta.url)),String(port),'память'],{stdio:['ignore','pipe','inherit']})
+ child=spawn(process.execPath,[fileURLToPath(new URL('./serve.mjs',import.meta.url)),String(port),'память'],{stdio:['ignore','pipe','inherit'],env:{...process.env,NY_VERIFY_GROUPS:'0'}})
  await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('server exited')})])
  url='http://127.0.0.1:'+port
  const r=await request('/admin',{method:'POST',redirect:'manual',body:new URLSearchParams({password:'test-local-only'})})
@@ -25,47 +25,66 @@ before(async()=>{
  cookie=r.headers.get('set-cookie').split(';')[0]
 },{timeout:30000})
 after(()=>child?.kill())
-test('публичная проверка не содержит списков, статистика только после входа',async()=>{
- assert.deepEqual(await (await request('/api/game?ready=1')).json(),{ready:true})
- assert.equal((await request('/api/admin?groups=1')).status,401)
- const r=await request('/api/admin?groups=1',{headers:{cookie}})
- assert.equal((await r.json()).total,6)
-})
-test('неизвестный ученик и однофамильцы не получают случайную группу',async()=>{
- assert.deepEqual(await post('hello',{name:'Нетакого'}),{error:'missing'})
- assert.deepEqual(await post('hello',{name:'Снежков'}),{error:'need_name'})
- assert.deepEqual(await post('hello',{name:'<test>'}),{error:'invalid'})
- assert.equal((await post('hello',{name:'Снежков Лев'})).group,'2')
- assert.equal((await post('hello',{name:'Олег Снежков'})).group,'3')
-})
-test('фамилия, ФИО, повторный вход и смена устройства',async()=>{
- const byLast=await post('hello',{name:'елкина',group:'999'})
- assert.ok(byLast.sid)
- assert.equal(byLast.first,'')
- assert.equal(byLast.group,'')
- assert.equal(byLast.name,'Ёлкина')
- const full=await post('hello',{name:'Зоя  Ёлкина',group:'999'})
- assert.equal(full.sid,byLast.sid)
- assert.equal(full.group,'1')
- assert.equal(full.first,'Зоя')
- const other=await post('hello',{name:'елкина'},randomUUID())
- assert.notEqual(other.sid,full.sid)
- const answer=await post('check',{task:'v3-1',code:'print("test-only")',answer:'1'},full.sid)
- assert.equal(answer.ok,true)
- assert.deepEqual((await post('hello',{name:'Елкина'})).solved,['v3-1'])
- assert.equal((await post('hello',{name:'Иней-Зима Мира'})).group,'Адаптация')
- const {students}=await (await request('/api/admin?data=1',{headers:{cookie}})).json()
- assert.equal(students.find(s=>s.sid===full.sid).group,'1')
- assert.ok(!students.some(s=>s.group==='999'||s.name==='Нетакого'))
-})
-
-test('имя без фамилии требует подтверждённую группу, одноимённые записи не смешиваются',async()=>{
- assert.deepEqual(await post('hello',{name:'Искра'}),{error:'need_group'})
- assert.deepEqual(await post('hello',{name:'Искра',hint:'2'}),{error:'missing'})
- const a=await post('hello',{name:'Искра',hint:'4'}),b=await post('hello',{name:'Искра',hint:'5'})
- assert.equal(a.group,'4')
- assert.equal(b.group,'5')
- assert.notEqual(a.sid,b.sid)
+test('пустая группа, другой формат и номера вне диапазона отклоняются до записи',async()=>{
+ for(const group of [undefined,'','0','7','11','2.1','класс 1','Адаптация',{},['1']])
+  assert.deepEqual(await post('hello',{name:'Искра',group}),{error:'need_group'})
+ assert.deepEqual(await post('hello',{name:'<test>',group:'1'}),{error:'invalid'})
  const rows=await (await request('/api/admin?data=1',{headers:{cookie}})).json()
- assert.equal(rows.students.find(s=>s.sid===a.sid).name,'Искра —')
+ assert.equal(rows.students.length,0)
+})
+test('доступны 6 групп, номер нормализуется, тёзки не смешиваются',async()=>{
+ const ids=new Set()
+ for(const group of ['1','2','3','4','5','6']){
+  const a=await post('hello',{name:'Искра',group})
+  assert.equal(a.group,group)
+  assert.ok(a.sid)
+  ids.add(a.sid)
+  assert.equal((await post('hello',{name:'искра',group:' Группа № 0'+group+' '})).sid,a.sid)
+ }
+ assert.equal(ids.size,6)
+ const rows=await (await request('/api/admin?data=1',{headers:{cookie}})).json()
+ assert.equal(rows.students.length,6)
+ assert.ok(rows.students.every(s=>s.name==='искра —'&&ids.has(s.sid)))
+})
+test('повторный вход и разделение результатов на одном компьютере',async()=>{
+ const name='Зоя Ёлкина'
+ const a=await post('hello',{name,group:'1'})
+ const b=await post('hello',{name,group:'6'})
+ assert.equal(a.first,'Зоя')
+ assert.notEqual(a.sid,b.sid)
+ const answer=await post('check',{task:'v3-1',code:'print("test-only")',answer:'1'},a.sid)
+ assert.equal(answer.ok,true)
+ const again=await post('hello',{name:'Зоя  Елкина',group:'№1'})
+ assert.equal(again.sid,a.sid)
+ assert.deepEqual(again.solved,['v3-1'])
+ assert.deepEqual((await post('hello',{name,group:'6'})).solved,[])
+ assert.notEqual((await post('hello',{name,group:'1'},randomUUID())).sid,a.sid)
+})
+test('если сверка включена, группа должна совпасть, при сбое вход не разрешается',async()=>{
+ const {default:game}=await import('../api/game.js')
+ const {demoGroups}=await import('./demo-groups.mjs')
+ const oldKey=process.env.NY_SERVER_KEY,oldVerify=process.env.NY_VERIFY_GROUPS
+ try{
+  process.env.NY_SERVER_KEY=randomUUID()
+  process.env.NY_VERIFY_GROUPS='1'
+  globalThis.nyGroups=demoGroups
+  let writes=0
+  globalThis.nyRpc=async()=>{writes++;return {solved:[]}}
+  const sign=async(name,group)=>{
+   const res={setHeader(){},end(s){this.payload=JSON.parse(s)}}
+   await game({headers:{},method:'POST',body:{a:'hello',sid:device,name,group}},res)
+   return res.payload
+  }
+  assert.equal((await sign('Ёлкина','2')).error,'missing')
+  assert.equal((await sign('Искра','6')).error,'missing')
+  assert.equal((await sign('Искра','5')).group,'5')
+  assert.equal((await sign('Елкина','1')).group,'1')
+  globalThis.nyGroups=async()=>{throw Error('offline')}
+  assert.equal((await sign('Искра','5')).error,'offline')
+  assert.equal(writes,2)
+ }finally{
+  delete globalThis.nyGroups;delete globalThis.nyRpc
+  if(oldKey===undefined)delete process.env.NY_SERVER_KEY;else process.env.NY_SERVER_KEY=oldKey
+  if(oldVerify===undefined)delete process.env.NY_VERIFY_GROUPS;else process.env.NY_VERIFY_GROUPS=oldVerify
+ }
 })
