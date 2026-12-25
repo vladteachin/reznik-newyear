@@ -160,6 +160,17 @@ test('после входа сразу открывается назначенн
  await signIn('Пример Зимний','2')
  assert.equal(opened,null);assert.equal(pending,'2');assert.equal(calls,7)
 })
+test('принимаем текстовый разбор без программы и отклоняем пустые разборы',()=>{
+ const id='lesson-1-example',sets=[{variant:1,tasks:[{id,num:1,title:'Пример',html:'<p>Пример</p>'}]}]
+ const parse=solution=>{
+  const result={bank:{},order:[],rows:[]}
+  appendLessons(sets,{[id]:{answer:'example',solution}},result)
+  return result.rows[0].solution
+ }
+ const steps=[{text:'Шаг',heading:true},{text:'Объяснение'},{img:'sample.png',alt:'Схема'}]
+ assert.deepEqual(parse(steps),steps)
+ for(const empty of [[],[{text:' \t\n'}],[{code:' '},{img:'sample.png'}]])assert.throws(()=>parse(empty),/Нет ответа или разбора/)
+})
 test('варианты разной длины, варианты с разборами и финал с нулём баллов',()=>{
  const sample={bank:{},order:[],rows:[]}
  const lengths=[3,16]
@@ -202,6 +213,10 @@ test('сверка доступа, повторная миграция, врем
   const ready=async ids=>(await query("select ny_exam_ready($1,'lesson-1',$2) ok",[secret,ids]))[0].ok
   assert.equal(await ready([]),false)
   assert.equal(await ready(['demo']),false)
+  await query("update ny_tasks set solution=$1 where id='demo'",[JSON.stringify([{text:' \t\n'},{img:'sample.png'}])])
+  assert.equal(await ready(['demo']),false)
+  await db.exec(`update ny_tasks set solution='[{"text":"Ручной разбор"}]' where id='demo'`)
+  assert.equal(await ready(['demo']),true)
   await db.exec(`update ny_tasks set solution='[{"code":"example"}]' where id='demo'`)
   assert.equal(await ready(['demo']),true)
   assert.equal(await ready(['demo','missing']),false)

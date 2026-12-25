@@ -121,7 +121,15 @@ setInterval(ping,10000)
 document.addEventListener('visibilitychange',()=>ping())
 const esc=v=>String(v).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')
 function solutionText(parts){
- return parts.map(p=>p.code?'<pre><code>'+esc(p.code)+'</code></pre>':p.img?'<img src="'+esc(p.img)+'" alt="'+esc(p.alt||'')+'" loading="lazy">':'<p>'+esc(p.text)+'</p>').join('')
+ return parts.map(p=>{
+  if(p.code)return '<pre><code>'+esc(p.code)+'</code></pre>'
+  if(p.img)return '<img src="'+esc(p.img)+'" alt="'+esc(p.alt||'')+'" loading="lazy">'
+  const text=esc(p.text)
+  if(p.heading)return '<h3>'+text+'</h3>'
+  if(p.output)return '<pre class="solution-result"><samp>'+text+'</samp></pre>'
+  if(p.formula)return '<p class="solution-formula"><code>'+text+'</code></p>'
+  return '<p>'+text+'</p>'
+ }).join('')
 }
 function reviewShell(box,title){
  box.innerHTML='<button class="round shut" aria-label="Закрыть">×</button><h2 id="solutionTitle">'+title+'</h2>'
@@ -160,7 +168,7 @@ async function openSolution(i){
   return
  }
  reviewShell(box,'Открыть решение?')
- box.insertAdjacentHTML('beforeend','<p class="review-warning">За эту задачу будет 0 баллов. Игрушку за неё уже не получить.</p><p>Ты сможешь прочитать разбор и посмотреть код. Дед Мороз всё равно придёт в финале.</p><div class="review-actions"><button class="primary" id="keepTrying" autofocus>Продолжить решать</button><button class="link" id="revealCode">Открыть решение и получить 0 баллов</button></div><p class="review-status" role="status"></p>')
+ box.insertAdjacentHTML('beforeend','<p class="review-warning">За эту задачу будет 0 баллов. Игрушку за неё уже не получить.</p><p>Ты увидишь пошаговый разбор задачи. Дед Мороз всё равно придёт в финале.</p><div class="review-actions"><button class="primary" id="keepTrying" autofocus>Продолжить решать</button><button class="link" id="revealCode">Открыть решение и получить 0 баллов</button></div><p class="review-status" role="status"></p>')
  $('#keepTrying').onclick=()=>box.close()
  box.onclose=()=>{if(player===p&&state.current===i)$('#check input')?.focus()}
  $('#revealCode').onclick=async()=>{
@@ -486,7 +494,7 @@ function render(won=false){
   if(r.misses>=3&&!$('#openSolution')){
    note.insertAdjacentHTML('afterend','<button class="link" id="openSolution">Посмотреть разбор</button>');$('#openSolution').onclick=()=>openSolution(i)
   }
-  note.textContent=r.misses===1?'Не сходится. Пересчитай.':r.misses===2?'Опять мимо. Перечитай условие.':'Снова мимо. Можно открыть разбор и сравнить со своим кодом.'
+  note.textContent=r.misses===1?'Не сходится. Пересчитай.':r.misses===2?'Опять мимо. Перечитай условие.':'Снова мимо. Можно открыть разбор и сравнить со своим решением.'
   field.select()
  }
 }

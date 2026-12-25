@@ -1,4 +1,4 @@
-// Публичные условия находятся в dev/lesson-sets.json. Ключи и код решений — отдельно.
+// Публичные условия находятся в dev/lesson-sets.json. Ключи и разборы — отдельно.
 const labels=['','Пробник № 4 · Группы 1–6','','','Адаптация']
 export function appendLessons(sets,keys,{bank,order,rows}){
  if(!Array.isArray(sets))throw Error('Нужен список вариантов')
@@ -14,7 +14,8 @@ export function appendLessons(sets,keys,{bank,order,rows}){
    if(Object.keys(t).some(k=>!['id','num','title','html','files','hint'].includes(k)))throw Error('Лишнее поле в условии '+id)
    if(!num||!title||!html||!Array.isArray(files))throw Error('Неполное условие '+id)
    const record=keys===null?{answer:'1',solution:[{text:'Проверка интерфейса без закрытых материалов.'},{code:'print("example-only")'}]}:keys[id]
-   if(!String(record?.answer??'').trim()||!Array.isArray(record?.solution)||!record.solution.some(p=>p.code?.trim()))throw Error('Нет ответа или кода решения для '+id)
+   if(!String(record?.answer??'').trim()||!Array.isArray(record?.solution)||
+      !record.solution.some(p=>p?.code?.trim()||p?.text?.trim()))throw Error('Нет ответа или разбора для '+id)
    const label=String(num)
    bank[id]=[label,title,html,files,hint]
    rows.push({id,level:key,pos,num:label,title,answer:String(record.answer),solution:record.solution})

@@ -52,6 +52,68 @@ const magic=(()=>{
  }
  // На главной весь пролёт, включая искры, находится между фоном и ветвями.
  const sky=document.querySelector('#homeRide'),skyCtx=sky.getContext('2d')
+ function harnessTeam(g,t,size){
+  // Все точки крепления остаются в системе координат саней (320 × 320).
+  g.save();g.scale(size/320,size/320)
+  g.lineCap='round';g.lineJoin='round'
+  function deer(i){
+   const phase=t/665*2*Math.PI+i*1.83
+   const x=-195-297*i+3*Math.sin(phase),y=169-12*Math.cos(phase)
+   const pitch=.047*Math.sin(phase)
+   // Пересчитываем крепления вместе с поворотом нагрудника.
+   const c=Math.cos(pitch)*.92,s=Math.sin(pitch)*.92
+   const loopX=x+26*c-30*s,loopY=y+26*s+30*c
+   const frontX=x-39*c-29*s,frontY=y-39*s+29*c
+   return {phase,x,y,pitch,loopX,loopY,frontX,frontY}
+  }
+  const lead=deer(1),wheel=deer(0)
+  function ring(x,y){
+   g.beginPath();g.arc(x,y,7,0,Math.PI*2)
+   g.fillStyle='#572510';g.fill()
+   g.lineWidth=4;g.strokeStyle='#c98531';g.stroke()
+   g.beginPath();g.arc(x,y,7,3.1,5.88)
+   g.lineWidth=3;g.strokeStyle='#fff0a3';g.stroke()
+   g.beginPath();g.arc(x-1,y-1,2.4,0,Math.PI*2)
+   g.fillStyle='#f6bc54';g.fill()
+  }
+  function trace(a,x,y,far){
+   // Обе постромки натянуты при рывке и чуть провисают между скачками.
+   const ax=a.loopX,ay=a.loopY
+   const bow=Math.max(4,17-Math.abs(ay-y)*.27)+(far?25:0)
+   g.beginPath();g.moveTo(ax,ay)
+   g.quadraticCurveTo((ax+x)/2,(ay+y)/2+bow,x,y)
+   g.lineWidth=far?4:9;g.strokeStyle=far?'#a16a37':'#3e160f';g.stroke()
+   if(!far){
+    g.lineWidth=6.5;g.strokeStyle='#eab058';g.stroke()
+    g.lineWidth=3;g.strokeStyle='#8c2c18';g.stroke()
+   }
+  }
+  function drawDeer(a){
+   const {x,y,pitch,phase,loopX,loopY}=a
+   g.save();g.translate(x,y);g.rotate(pitch);g.scale(.92,.92);g.translate(-129,-151)
+   flyingDeer(g,sheet,phase)
+   g.restore()
+   // Продлеваем ремень от заклёпки на груди до кольца. Ближняя
+   // постромка видна на боку, дальняя уходит за корпус.
+   g.beginPath();g.moveTo(a.x,a.y);g.lineTo(loopX,loopY)
+   g.lineWidth=9;g.strokeStyle='#6b2112';g.stroke()
+   g.lineWidth=5;g.strokeStyle='#c73c26';g.stroke()
+  }
+  function straps(far){
+   trace(lead,wheel.frontX,wheel.frontY,far)
+   trace(wheel,50,182,far)
+  }
+  straps(true)
+  drawDeer(lead)
+  drawDeer(wheel)
+  straps(false)
+  ring(lead.loopX,lead.loopY)
+  ring(wheel.loopX,wheel.loopY)
+  ring(wheel.frontX,wheel.frontY)
+  g.drawImage(sheet,0,0,320,320,0,0,320,320)
+  ring(50,182)
+  g.restore()
+ }
  function drawRide(t){
   const u=Math.max(0,(t-ride.start)/ride.span)
   if(!homeOpen()||calm.matches||(u>=1&&!ride.trail.length)){
@@ -79,14 +141,9 @@ const magic=(()=>{
   const from=w+size*3.2,to=mobile?-size*4:w*.36
   const x=from+(to-from)*u,y=h*(mobile?.29:.25)-Math.sin(u*Math.PI*.8)*h*(mobile?.13:.15)+Math.sin(t/260)*3
   const alpha=Math.min(1,u*8,mobile?9:(1-u)*5)
-  const pose=n=>[n%3*320,Math.floor(n/3)*320,320,320]
   g.save();g.globalAlpha=alpha;g.translate(x,y);g.rotate(.07*Math.cos(u*Math.PI*.8))
-  g.strokeStyle='#e9b45b';g.lineWidth=1.4;g.beginPath();g.moveTo(size*.18,size*.55);g.quadraticCurveTo(-size*.7,size*.7,-size*1.72,size*.45);g.stroke()
-  for(const i of [1,0]){
-   const gallop=Math.sin(t/95+i*1.9)
-   g.drawImage(sheet,...pose([1,2,4][Math.floor(t/95+i)%3]),-size*(.98+i*.86),size*.1+gallop*size*.045,size*.92,size*.92)
-  }
-  g.drawImage(sheet,...pose(0),0,0,size,size);g.restore()
+  harnessTeam(g,t,size)
+  g.restore()
   if(Math.random()<Math.min(1,dt*46))ride.trail.push({x:x+size*(.4+Math.random()*.6),y:y+size*.93,vx:26,vy:8,fall:34,r:1+Math.random()*1.7,c:gold[Math.floor(Math.random()*3)],t:0,life:1.7,star:Math.random()<.45})
  }
  const homeOpen=()=>!home.hidden&&!document.body.classList.contains('advent')&&!document.hidden

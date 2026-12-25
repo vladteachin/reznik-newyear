@@ -600,14 +600,13 @@ const finale=(()=>{
   const animals=[]
   for(let i=0;i<2;i++){
    const k=(i?1:.876)*(1+.12*sin),phase=t/587+i*.32
-   const frame=[1,2,4,2][Math.floor(phase*4)%4]
    const planted=ease(limit((t-touchdown+410-i*45)/245))*(1-ease(limit((t-walking+45-i*45)/215)))
    const foreshorten=ease(limit((t-inbound)/(touchdown-inbound)))
    const length=i?mix(538,443,foreshorten):mix(753,623,foreshorten)
    const dx=-length*mix(cosine,leadCos,.53)+(i?-174:174)*leadSin
    const snowLine=mix(i?0:-45,i?29:-9,planted)
    const dy=-193*k+snowLine-air*(37+34*Math.cos(phase*2*Math.PI))+leadSin*(i?196:158)
-   animals.push({i,dx,dy,k,phase,frame,planted})
+   animals.push({i,dx,dy,k,phase,planted})
    for(const [color,line] of [['#8d3518',10],['#ffcd63',5]]){
     g.beginPath();g.moveTo(-162*cosine+(i?-72:72)*sin,empty?-232:-247)
     g.quadraticCurveTo(dx*.52-108*cosine,dy*.5-34-47*air,dx-74*k*cosine,dy-8)
@@ -615,13 +614,16 @@ const finale=(()=>{
    }
   }
   if(sin>=0)carriage()
-  for(const {i,dx,dy,k,phase,frame,planted} of animals){
-   const offsets=frame===4?[265,247]:frame===1?[244,272]:frame===2?[239,262]:[243,267]
+  for(const {i,dx,dy,k,phase,planted} of animals){
    g.save();g.translate(dx,dy);g.scale(k,k)
    if(planted<1){
     g.save();g.globalAlpha*=1-planted
     g.rotate(air*.045*Math.cos(phase*Math.PI*2))
-    pose(1,leadCos,leadSin,()=>tile(frame,-offsets[0],-offsets[1],512))
+    pose(1,leadCos,leadSin,()=>{
+     // Совмещаем плечи с опорной позой, чтобы в момент посадки корпус не сдвигался.
+     g.scale(1.6,1.6);g.translate(-243/1.6,-267/1.6)
+     flyingDeer(g,sleigh,phase*Math.PI*2)
+    })
     g.restore()
    }
    if(planted>0){

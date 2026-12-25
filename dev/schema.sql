@@ -103,7 +103,8 @@ begin
           and length(btrim(t.answer))>0 and exists(
             select 1 from jsonb_array_elements(case when jsonb_typeof(t.solution)='array'
               then t.solution else '[]'::jsonb end) as part
-            where length(btrim(part->>'code'))>0
+            where coalesce(part->>'code','') ~ '[^[:space:]]'
+               or coalesce(part->>'text','') ~ '[^[:space:]]'
           )
       )
     ),false);
