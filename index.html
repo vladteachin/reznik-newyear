@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#071730">
 <meta name="robots" content="noindex">
 <title>Happy New Code · Reznik Education</title>
-<link rel="stylesheet" href="style.css?v=37">
-<link rel="stylesheet" href="studio.css?v=37">
-<link rel="stylesheet" href="advent.css?v=37">
+<link rel="stylesheet" href="style.css?v=39">
+<link rel="stylesheet" href="studio.css?v=39">
+<link rel="stylesheet" href="advent.css?v=39">
 <link rel="preload" href="art/tree.webp" as="image">
 <link rel="preload" href="art/village.webp" as="image">
 <script>
@@ -20,17 +20,17 @@ addEventListener('error',e=>{
  document.documentElement.append(box)
 },true)
 </script>
-<script defer src="tasks.js?v=37"></script>
-<script defer src="data.js?v=37"></script>
-<script defer src="calendar.js?v=37"></script>
-<script defer src="decor.js?v=37"></script>
-<script defer src="finale.js?v=37"></script>
-<script defer src="visits.js?v=37"></script>
-<script defer src="winter.js?v=37"></script>
-<script defer src="studio.js?v=37"></script>
-<script defer src="game.js?v=37"></script>
-<script defer src="magic.js?v=37"></script>
-<script defer src="show.js?v=37"></script>
+<script defer src="tasks.js?v=39"></script>
+<script defer src="data.js?v=39"></script>
+<script defer src="calendar.js?v=39"></script>
+<script defer src="decor.js?v=39"></script>
+<script defer src="finale.js?v=39"></script>
+<script defer src="visits.js?v=39"></script>
+<script defer src="winter.js?v=39"></script>
+<script defer src="studio.js?v=39"></script>
+<script defer src="game.js?v=39"></script>
+<script defer src="magic.js?v=39"></script>
+<script defer src="show.js?v=39"></script>
 </head>
 <body>
 <div class="land" aria-hidden="true"><canvas id="night"></canvas><canvas id="visitor" hidden></canvas><canvas id="scene"></canvas><canvas id="air"></canvas></div>
@@ -45,9 +45,10 @@ addEventListener('error',e=>{
  <p class="lead">Решаешь задачу по информатике, получаешь<br>игрушку и вешаешь на свою ёлку.</p>
  <form id="login">
  <label for="student">Имя и фамилия</label>
- <div class="field"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><input id="student" autocomplete="off" placeholder="Маша Иванова" maxlength="80" required></div>
- <label for="group" class="second">Группа</label>
- <div class="field plain"><input id="group" autocomplete="off" placeholder="Номер группы" maxlength="30" required></div>
+ <div class="field"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><input id="student" autocomplete="off" placeholder="Маша Иванова или Маша" aria-describedby="warning" maxlength="80" required></div>
+ <label for="group" class="second">Номер группы</label>
+ <div class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3 6 21M18 3l-4 18M4 9h17M3 15h17"/></svg><input id="group" autocomplete="off" inputmode="numeric" placeholder="От 1 до 6" aria-describedby="groupHelp warning" maxlength="20" required></div>
+ <p id="groupHelp">Номер группы указан в названии твоего чата в Telegram.</p>
  <div id="warning" role="alert"></div>
  <button class="primary" id="start">Наряжать ёлку</button>
  </form>

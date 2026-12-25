@@ -9,8 +9,11 @@ import {fileURLToPath} from 'node:url'
 import {join,normalize,extname,sep} from 'node:path'
 import {PGlite} from '@electric-sql/pglite'
 import {rows} from './build.mjs'
+import {demoGroups} from './demo-groups.mjs'
 const here=fileURLToPath(new URL('.',import.meta.url)),root=join(here,'..')
 const port=+process.argv[2]||8027,temp=process.argv[3]==='память'
+globalThis.nyGroups=demoGroups
+process.env.NY_SERVER_KEY='development-only-student-identities'
 const db=new PGlite(temp?undefined:join(here,'data'))
 await db.exec(readFileSync(join(here,'schema.sql'),'utf8'))
 const secret='local-'+randomBytes(8).toString('hex')

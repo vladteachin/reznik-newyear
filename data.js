@@ -31,23 +31,20 @@ function read(id){
  return valid?s:fresh()
 }
 const levelOf=name=>levels.find(l=>l.key===name)||levels[0]
-function makePlayer(name,level,group=''){
+function makePlayer(profile,level){
  const {key:k,set}=levelOf(level)
- return {test:!!teacher.keys,group,id:(teacher.keys?'~':'')+name.toLowerCase().replaceAll('ё','е')+'.'+k,name,level:k,set}
+ return {...profile,test:!!teacher.keys,id:(teacher.keys?'~test':profile.sid)+'.'+k,level:k,set}
 }
-const validName=name=>/^\p{L}[\p{L}'’-]{1,29}( \p{L}[\p{L}'’-]{1,29}){1,3}$/u.test(name)
-const cleanGroup=v=>v.trim().replace(/\s+/g,' ').replace(/^(группа|гр\.?)?\s*(№|#)?\s*/i,'').replace(/\s*(-?я\s+)?(группа|гр\.?)$/i,'').toUpperCase()
-const validGroup=v=>/^[^<>&"]{1,20}$/.test(v)
-const firstName=name=>name.split(' ')[0]
-// Номер ученика: по нему база узнаёт того же человека в этом браузере.
-function sid(name){
- const all=parse('reznik.ny27.sids',{}),k=name.toLowerCase().replaceAll('ё','е')
- if(!all[k]){all[k]=crypto.randomUUID();store.set('reznik.ny27.sids',JSON.stringify(all))}
- return all[k]
+const validName=name=>typeof name==='string'&&name.length<=80&&/^\p{L}[\p{L}'’ʼ‐‑–—-]{1,29}( \p{L}[\p{L}'’ʼ‐‑–—-]{0,29}){0,3}$/u.test(name)
+function deviceId(){
+ const key='reznik.ny27.device'
+ let value=store.get(key)
+ if(!value){value=crypto.randomUUID();store.set(key,value)}
+ return value
 }
-async function api(a,name,data={}){
+async function api(a,sid,data={}){
  if(teacher.keys)return teacher.reply(a,data)
- const r=await fetch('/api/game',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a,sid:sid(name),...data}),signal:AbortSignal.timeout(12000)})
+ const r=await fetch('/api/game',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a,sid,...data}),signal:AbortSignal.timeout(a==='hello'?20000:12000)})
  const out=await r.json()
  if(!r.ok)throw Error(out.error||'offline')
  return out

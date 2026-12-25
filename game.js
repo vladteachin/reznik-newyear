@@ -40,8 +40,8 @@ function leave(){
  $('#warning').textContent=''
 }
 function enter(p){
- player=p;state=read(p.id);decor.init(state);drafts=parse(draftKey(),{});sync(p)
- sessionStorage.setItem('ny-player',JSON.stringify({name:p.name,level:p.level,group:p.group}))
+ player=p;state=read(p.id);decor.init(state);drafts=parse(draftKey(),{})
+ if(!p.test)sessionStorage.setItem('ny-player',JSON.stringify({name:p.input,level:p.level,group:p.group}))
  document.body.classList.remove('celebrating');view(game)
  persist();render();window.scrollTo(0,0)
 }
@@ -49,17 +49,29 @@ let drafts={}
 const draftKey=()=>'reznik.ny27.draft.'+player.id
 const draft=id=>drafts[id]||(drafts[id]={code:'',answer:''})
 const saveDrafts=()=>store.set(draftKey(),JSON.stringify(drafts))
-// Подтягиваем из базы уже решённое: пригодится, если браузер забыл прогресс.
-async function sync(p){
- try{
-  const {solved}=await api('hello',p.name,{name:p.name,group:p.group})
-  if(player!==p)return
+// Подхватываем решения для каждого уровня и прежнюю ёлку из этого браузера.
+function restore(profile,solved){
+ const normalize=name=>name.toLowerCase().replaceAll('ё','е')
+ const legacy=normalize(profile.input)
+ const migrate=!store.get('reznik.ny27.migrated')&&
+  profile.group===groupNumber(store.get('reznik.ny27.group'))&&
+  legacy===normalize(store.get('reznik.ny27.name')||'')
+ for(const l of levels){
+  const id=makePlayer(profile,l.key).id
+  if(migrate&&!store.get(key(id))){
+   const old=legacy+'.'+l.key
+   const previous=store.get(key(old)),draft=store.get('reznik.ny27.draft.'+old)
+   if(previous)store.set(key(id),previous)
+   if(draft)store.set('reznik.ny27.draft.'+id,draft)
+  }
+  const s=read(id)
   let changed=false
-  p.set.forEach((id,i)=>{if(solved.includes(id)&&!isDone(state,i)){markDone(state,i);changed=true}})
-  if(changed){persist();render(false)}
- }catch{}
+  l.set.forEach((task,i)=>{if(solved.includes(task)&&!isDone(s,i)){markDone(s,i);changed=true}})
+  if(changed)store.set(key(id),JSON.stringify(s))
+ }
+ store.set('reznik.ny27.migrated','1')
 }
-const ping=()=>{if(player&&!document.hidden)api('ping',player.name,{level:player.level,task:player.set[state.current]}).catch(()=>{})}
+const ping=()=>{if(player&&!document.hidden)api('ping',player.sid,{level:player.level,task:player.set[state.current]}).catch(()=>{})}
 setInterval(ping,20000)
 const esc=v=>String(v).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')
 async function openSolution(i){
@@ -67,37 +79,69 @@ async function openSolution(i){
  box.innerHTML='<button class="round shut" aria-label="Закрыть">×</button><h2>Разбор</h2><p>Достаю из мешка…</p>'
  box.querySelector('.shut').onclick=()=>box.close();box.showModal()
  try{
-  const parts=await api('solution',player.name,{task:id})
+  const parts=await api('solution',player.sid,{task:id})
   if(!parts)throw Error('early')
   box.querySelector('p').outerHTML=parts.map(p=>p.code?'<pre>'+esc(p.code)+'</pre>':p.img?'<img src="'+esc(p.img)+'" alt="'+esc(p.alt||'')+'" loading="lazy">':'<p>'+esc(p.text)+'</p>').join('')
  }catch{box.querySelector('p').textContent='Разбор не загрузился. Проверь интернет и открой ещё раз.'}
 }
 const visitorName=()=>{const n=store.get('reznik.ny27.name')||'';return validName(n)?n:''}
 student.value=visitorName()
-$('#group').value=store.get('reznik.ny27.group')||''
 window.extraWins=()=>player?state.more.filter(Boolean).length:0
-function choose(name,group){
+function choose(profile){
  if(player)persist(false)
  player=null;sessionStorage.removeItem('ny-player')
  document.body.classList.remove('celebrating')
- levelScreen.innerHTML='<div class="row"><h2 tabindex="-1">'+firstName(name)+', выбирай погоду</h2><button class="link" id="rename">Сменить имя или группу</button></div><div class="weather">'+
+ levelScreen.innerHTML='<div class="row"><h2 tabindex="-1">'+(profile.first?esc(profile.first)+', выбирай погоду':'Выбирай погоду')+'</h2><button class="link" id="rename">Сменить имя или группу</button></div><div class="weather">'+
   levels.map(l=>{
-   const n=score(read(makePlayer(name,l.key,group).id))
+   const n=score(read(makePlayer(profile,l.key).id))
    return '<button data-level="'+l.key+'"><img src="art/level-'+l.key+'.webp" alt=""><span><b>'+l.title+'</b>'+l.about+(n===7?'<i>Ёлка наряжена</i>':n?'<i>Ёлка тебя ждёт</i>':'')+'</span></button>'
   }).join('')+'</div>'
  $('#rename').onclick=leave
- levelScreen.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>enter(makePlayer(name,b.dataset.level,group)))
+ levelScreen.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>enter(makePlayer(profile,b.dataset.level)))
  view(levelScreen);winter.show(7);levelScreen.querySelector('h2').focus({preventScroll:true})
+}
+const groupField=$('#group')
+const groupNumber=value=>/^(?:(?:группа|гр\.?)\s*)?[№#]?\s*0?([1-6])$/iu.exec((value||'').trim())?.[1]||''
+groupField.value=groupNumber(store.get('reznik.ny27.group'))
+const entryErrors={
+ need_group:'Введи номер группы от 1 до 6.',
+ invalid:'Напиши имя и фамилию буквами. Если в журнале только имя, введи его.',
+ missing:'В этой группе нет такого ученика. Проверь имя и номер группы.',
+ need_name:'Есть однофамильцы. Допиши своё имя после фамилии.',
+ ambiguous:'Совпадают и фамилия, и имя. Введи ФИО полностью или обратись к преподавателю.',
+ slow:'Много запросов. Подожди минуту и попробуй снова.',
+ offline:'Не удалось войти. Проверь подключение и попробуй ещё раз.'
+}
+async function signIn(input,group,level){
+ const button=$('#start'),warning=$('#warning')
+ if(button.disabled)return
+ if(!validName(input)){warning.textContent=entryErrors.invalid;student.focus();return}
+ if(!group){warning.textContent=entryErrors.need_group;groupField.focus();return}
+ button.disabled=student.readOnly=groupField.readOnly=true
+ button.textContent='Входим в игру…';warning.textContent=''
+ try{
+  const {solved,...result}=await api('hello',deviceId(),{name:input,group})
+  if(!result.sid||result.group!==group||!Array.isArray(solved))throw Error('offline')
+  const profile={...result,input}
+  restore(profile,solved)
+  groupField.value=group
+  store.set('reznik.ny27.name',input);store.set('reznik.ny27.group',group)
+  if(level)enter(makePlayer(profile,level))
+  else choose(profile)
+ }catch(e){
+  warning.textContent=entryErrors[e.message]||entryErrors.offline
+  if(e.message==='need_name'&&!student.value.endsWith(' '))student.value+=' '
+  if(e.message==='need_group')groupField.focus()
+  else student.focus()
+ }finally{
+  button.disabled=student.readOnly=groupField.readOnly=false;button.textContent='Наряжать ёлку'
+ }
 }
 $('#login').onsubmit=e=>{
  e.preventDefault()
- const name=student.value.trim().replace(/\s+/g,' ')
- if(!validName(name)){$('#warning').textContent='Напиши имя и фамилию буквами, например «Маша Иванова».';return}
- const group=cleanGroup($('#group').value)
- if(!validGroup(group)){$('#warning').textContent='Укажи номер своей группы.';$('#group').focus();return}
- store.set('reznik.ny27.name',name);store.set('reznik.ny27.group',group);choose(name,group)
+ signIn(student.value.trim().replace(/\s+/g,' '),groupNumber(groupField.value))
 }
-student.oninput=$('#group').oninput=()=>$('#warning').textContent=''
+groupField.oninput=student.oninput=()=>$('#warning').textContent=''
 $('#toCalendar').onclick=()=>calendar.open(()=>winter.show(7))
 // В примерке используется отдельное состояние без записи в профиль.
 function celebrate(preview=false,still=false){
@@ -120,7 +164,9 @@ function celebrate(preview=false,still=false){
   '<div class="signature">Дед Мороз</div>'+
   '<div class="encore"><button id="replay" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.4 7.1M3 4v7h7"/></svg>Ещё раз салют</button>'+ending+'</div>'+
   '<div class="afterword">'+links+'</div></article>'
- $('#salutation em').textContent=(preview?{name:'Анна'}:player).name.trim().split(/\s+/)[0]+'!'
+ const first=preview?'Анна':player.first
+ if(first)$('#salutation em').textContent=first+'!'
+ else $('#salutation').textContent=greeting+'!'
  const show=(rest=false,replay=false)=>{
   window.scrollTo(0,0)
   winter.show(7,state.decor,false,rest,replay)
@@ -131,7 +177,7 @@ function celebrate(preview=false,still=false){
  else{
   $('#decorate').onclick=()=>studio.open(7)
   $('#review').onclick=()=>{const k=nextTask(state);if(k>=0)state.current=k;persist();render(false,false);window.scrollTo(0,0)}
-  if(next)$('#harder').onclick=()=>enter(makePlayer(player.name,next.key,player.group))
+  if(next)$('#harder').onclick=()=>enter(makePlayer(player,next.key))
   $('#openCalendar').onclick=()=>calendar.open(()=>celebrate(false,true))
   $('#again').onclick=()=>{if(confirm('Снять игрушки и начать заново? Решения этого уровня сотрутся.')){store.remove(key(player.id));enter(player)}}
  }
@@ -201,10 +247,10 @@ function render(won=false,finish=score(state)===7){
   (done?'<div class="good" role="status">'+(won?'Верно! '+(more?'Под ёлку прикатился мандарин.':rewards[n-1]):'Эта задача уже решена.')+'</div><button id="next" class="primary">'+(n===7&&!more&&won||nextTask(state)<0?'К Деду Морозу':'Дальше')+'</button>'+helpButton:
    '<form id="check" data-task="'+(i+1)+'"><label for="code">Твой код</label><textarea id="code" rows="7" maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Вставь сюда программу, которой решал"></textarea>'+
    '<div class="answer"><input aria-label="Ответ" placeholder="'+hint+'" maxlength="100" autocomplete="off"><button class="primary">Проверить</button></div></form><div class="bad" role="status"></div>'+helpButton)
- game.innerHTML='<div class="row"><strong>'+player.name+(player.group?'<small>группа '+esc(player.group)+'</small>':'')+'</strong><span class="links"><button class="link" id="openCalendar">Прогнозы на ЕГЭ</button><button class="link" id="leave">Сменить уровень</button></span></div><div class="tabs">'+row(0,7)+'</div><div class="tabs more"><span>Добавка</span>'+row(7,21)+'</div><article class="card">'+body+'</article>'
+ game.innerHTML='<div class="row"><strong>'+esc(player.name)+(player.group?'<small>группа '+esc(player.group)+'</small>':'')+'</strong><span class="links"><button class="link" id="openCalendar">Прогнозы на ЕГЭ</button><button class="link" id="leave">Сменить уровень</button></span></div><div class="tabs">'+row(0,7)+'</div><div class="tabs more"><span>Добавка</span>'+row(7,21)+'</div><article class="card">'+body+'</article>'
  studio.bind(won)
  winter.show(rank(),state.decor)
- $('#leave').onclick=()=>choose(player.name)
+ $('#leave').onclick=()=>choose(player)
  $('#openCalendar').onclick=()=>calendar.open(()=>render(false,false))
  if($('#openSolution'))$('#openSolution').onclick=()=>openSolution(i)
  game.querySelectorAll('[data-idx]').forEach(b=>b.onclick=()=>{state.current=Number(b.dataset.idx);persist();render(false,false);ping()})
@@ -229,9 +275,11 @@ function render(won=false,finish=score(state)===7){
   button.disabled=true;note.textContent='Проверяю…'
   let r
   try{
-   r=await api('check',p.name,data).catch(async err=>{
+   r=await api('check',p.sid,data).catch(async err=>{
     if(err.message!=='unknown student')throw err
-    await api('hello',p.name,{name:p.name,group:p.group});return api('check',p.name,data)
+    const again=await api('hello',deviceId(),{name:p.input,group:p.group})
+    if(again.sid!==p.sid)throw err
+    return api('check',p.sid,data)
    })
   }catch{
    button.disabled=false;note.textContent='Нет связи, ответ не ушёл. Код сохранён, нажми «Проверить» ещё раз.';return
@@ -245,7 +293,14 @@ function render(won=false,finish=score(state)===7){
    if(!here)return
    const finish=count===7&&before<7
    chime(finish?7:3)
-   if(finish){await show.tree();if(player!==p)return}
+   if(finish){
+    if(!p.first&&!p.test)api('hello',deviceId(),{name:p.input,group:p.group}).then(result=>{
+     if(player!==p||result.sid!==p.sid||!result.first)return
+     p.first=result.first
+     if($('#salutation'))$('#salutation').textContent=(Date.now()<new Date(2027,0,1).getTime()?'С наступающим':'С Новым годом')+', '+p.first+'!'
+    }).catch(()=>{})
+    await show.tree();if(player!==p)return
+   }
    render(true,finish)
    if(more)magic.mandarin()
    else if(count<7)magic.toys(state.decor.items.slice(decor.amount(count-1),decor.amount(count)).slice(0,3).map(decor.art),$('.card'))
@@ -264,7 +319,7 @@ function render(won=false,finish=score(state)===7){
 }
 let saved=null
 try{saved=JSON.parse(sessionStorage.getItem('ny-player'))}catch{}
-const current=saved&&validName(saved.name||'')&&validGroup(saved.group||'')?makePlayer(saved.name,saved.level,saved.group):null
+const current=saved&&validName(saved.name)&&typeof saved.group==='string'&&groupNumber(saved.group)&&levels.some(l=>l.key===saved.level)
 // Примерки открываются только на своём компьютере, чтобы финал не подсмотрели.
 const previewMode=['localhost','127.0.0.1'].includes(location.hostname)?new URLSearchParams(location.search).get('preview'):null
 if(previewMode==='visits')visits.preview()
@@ -273,7 +328,11 @@ else if(previewMode==='finale'||previewMode==='entrance'){
  document.body.classList.add('playing')
  celebrate(true)
 }else if(previewMode==='tree')studio.tryAll()
-else if(current&&!new URLSearchParams(location.search).has('teacher'))enter(current)
+else if(current&&!new URLSearchParams(location.search).has('teacher')){
+ student.value=saved.name
+ groupField.value=groupNumber(saved.group)
+ signIn(saved.name,groupField.value,saved.level)
+}
 setInterval(()=>{if(player&&!document.hidden){state=read(player.id);persist()}},20000)
 addEventListener('pagehide',()=>{if(player){state=read(player.id);persist(false)}})
 addEventListener('storage',e=>{
@@ -311,6 +370,6 @@ teacher.start=async()=>{
   if(act==='finale')celebrate(false)
   if(act==='clear'){store.remove(key(player.id));store.remove(draftKey());teacher.misses={};enter(player)}
  }
- choose('Проверка','')
+ choose({name:'Проверка',first:'Проверка',group:'',sid:'test'})
 }
 if(new URLSearchParams(location.search).has('teacher'))teacher.start()
