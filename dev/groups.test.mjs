@@ -9,13 +9,13 @@ test('локальный сервер открывает игру и скрыв�
   assert.equal((await request(path)).status,404,path)
 })
 test('пустая группа, другой формат и номера вне диапазона отклоняются до записи',async()=>{
- for(const group of [undefined,'','0','7','11','2.1','класс 1','Адаптация 2',{},['1']])
+ for(const group of [undefined,'','0','9','11','Адаптация','2.1','класс 1','Адаптация 2',{},['1']])
   assert.deepEqual(await post('hello',{name:'Искра',group}),{error:'need_group'})
  assert.deepEqual(await post('hello',{name:'<test>',group:'1'}),{error:'invalid'})
  const rows=await (await admin('/api/admin?data=1')).json()
  assert.equal(rows.students.length,0)
 })
-test('доступны 6 групп, номер нормализуется, тёзки не смешиваются',async()=>{
+test('доступны шесть основных групп, номер нормализуется, тёзки не смешиваются',async()=>{
  const ids=new Set()
  for(const group of ['1','2','3','4','5','6']){
   const a=await post('hello',{name:'Искра',group,variant:99})

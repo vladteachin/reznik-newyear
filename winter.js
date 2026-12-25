@@ -8,8 +8,8 @@ const winter = (() => {
  let level=7,playing=false,ready=false,w=0,h=0,scale,x0,y0
  let flakes=[],lamps=[],start=null,frame=0,last=0,visible=true
  let look=null,editing=false,extrasRequested=false
- let manualReplay=false
- let moving=null,pendant=null,ending=false,elapsed=0,frostLoad=null
+ let manualReplay=false,onFinish=null
+ let moving=null,pendant=null,ending=false,elapsed=0,frostLoad=null,frostReady=false
  const images={}
  const loadImage=name=>new Promise(resolve=>{
   const img=new Image()
@@ -103,6 +103,12 @@ const winter = (() => {
    if(elapsed>=finale.duration)start=null
   }
   finale.draw(fx,elapsed,images.frost,mode.rays)
+  // Привязка к нарисованному кадру учитывает паузу в другой вкладке и загрузку саней.
+  if(onFinish&&elapsed>=finale.duration){
+   const done=onFinish
+   onFinish=null
+   done()
+  }
  }
  function animate(t){
   frame=0
@@ -148,7 +154,7 @@ const winter = (() => {
  return {icon,
   move(item){if(!reduced.matches)moving=item},
   position(x,y){return [x0+x*scale,y0+y*scale,scale]},
-  show(n,design=null,open=false,still=false,replay=false){
+  show(n,design=null,open=false,still=false,replay=false,finished=null){
   visits.observe()
   manualReplay=replay
   const active=document.body.classList.contains('playing')
@@ -158,9 +164,11 @@ const winter = (() => {
   }
   const wasEnding=ending
   ending=active&&!open&&document.body.classList.contains('celebrating')
+  onFinish=ending?finished:null
   if(wasEnding&&!ending)finale.clear()
   if(active&&(ending||n>=6)&&!open&&!frostLoad){
    frostLoad=loadImage('frost').then(()=>{
+    frostReady=true
     if(ending&&start===null&&elapsed===0)start=performance.now()
     if(ending)restart()
    })
@@ -168,10 +176,11 @@ const winter = (() => {
   look=design;editing=open
   level=n;playing=active
   start=null;elapsed=0
+  paint()
   if(ending){
    if(still)elapsed=finale.duration
-   else if(images.frost)start=performance.now()
+   else if(images.frost||frostReady)start=performance.now()
   }
-  paint();restart()
+  restart()
  }}
 })()

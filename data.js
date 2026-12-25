@@ -14,7 +14,9 @@ const teacher={keys:null,misses:{},opened:new Set(),
   }
   if(a!=='check')return {}
   if(this.opened.has(task))return {ok:false,revealed:true}
-  const ok=norm(answer)===norm(this.keys[task].answer)
+  const compare=/^lesson-[78]-adapt-(6|8)$/.test(task)?v=>String(v).trim():
+    /^lesson-[78]-adapt-(9|10)$/.test(task)?v=>String(v).trim().replace(/\s*([\[\],])\s*/g,'$1'):norm
+  const ok=compare(answer)===compare(this.keys[task].answer)
   if(!ok)this.misses[task]=(this.misses[task]||0)+1
   return {ok,misses:this.misses[task]||0,canReveal:!!this.keys[task].solution?.length}
  }}
@@ -35,6 +37,7 @@ function parse(name,fallback){
 const key=id=>'reznik.ny27.v3.'+id
 // Архивный пример доступен только в режиме преподавателя.
 // У каждого комплекта урока свой ключ, длина и список задач из банка.
+const variantFor=group=>group==='7'||group==='8'?Number(group):1
 const lessonFor=variant=>Number.isInteger(variant)?levels.find(l=>l.variant===variant&&l.set.length):undefined
 const levelOf=name=>levels.find(l=>l.key===name)||(teacher.keys&&name===demoSet.key?demoSet:null)
 function makePlayer(profile,level){

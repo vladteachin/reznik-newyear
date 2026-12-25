@@ -170,12 +170,12 @@ function retryOptions(i){
 const visitorName=()=>{const n=store.get('reznik.ny27.name')||'';return validName(n)?n:''}
 student.value=visitorName()
 window.extraWins=()=>player?state.more.filter(Boolean).length:0
-const groupLabel=g=>g==='Адаптация'?g:'Группа '+g
+const groupLabel=g=>'Группа '+g
 const groupField=$('#group')
-const groupNumber=value=>value==='Адаптация'?value:/^(?:(?:группа|гр\.?)\s*)?[№#]?\s*0?([1-6])$/iu.exec((value||'').trim())?.[1]||''
+const groupNumber=value=>/^(?:(?:группа|гр\.?)\s*)?[№#]?\s*0?([1-8])$/iu.exec((value||'').trim())?.[1]||''
 groupField.value=groupNumber(store.get('reznik.ny27.group'))
 const entryErrors={
- need_group:'Выбери свою группу или адаптацию.',
+ need_group:'Выбери свою группу.',
  invalid:'Введи имя и фамилию через пробел, например Маша Иванова.',
  missing:'В этой группе нет такого ученика. Проверь имя и номер группы.',
  need_name:'Есть однофамильцы. Допиши своё имя после фамилии.',
@@ -189,7 +189,8 @@ async function signIn(input,group){
  clearEntryWarning()
  if(!validName(input)||!input.includes(' ')){warning.textContent=entryErrors.invalid;student.focus();return}
  if(!group){warning.textContent=entryErrors.need_group;groupField.focus();return}
- if(!lessonFor(group==='Адаптация'?4:1)){showPending(group);return}
+ const expected=lessonFor(variantFor(group))
+ if(!expected){showPending(group);return}
  button.disabled=student.readOnly=groupField.disabled=true
  button.textContent='Входим в игру…';warning.textContent=''
  try{
@@ -197,7 +198,7 @@ async function signIn(input,group){
   if(!result.sid||result.group!==group||!Array.isArray(solved))throw Error('offline')
   const reviews=Array.isArray(result.revealed)&&Array.isArray(result.missed)
   const lesson=lessonFor(result.variant)
-  if(!lesson){showPending(group);return}
+  if(lesson!==expected){showPending(group);return}
   const profile={...result,input,reviews}
   if(reviews)$('#helpScoring').textContent='После ошибки можешь пробовать снова или открыть решение. За задачу с открытым решением будет 0 баллов и не будет награды.'
   const participant=makePlayer(profile,lesson.key)
@@ -232,7 +233,8 @@ student.oninput=clearEntryWarning
 const groupHint=$('#groupHelp').textContent
 groupField.onchange=()=>{
  clearEntryWarning()
- $('#groupHelp').textContent=groupField.value==='Адаптация'?'Выбирай адаптацию, если у тебя пока нет номера группы.':groupHint
+ $('#groupHelp').textContent=groupField.value==='7'?'Все украшения и финал откроются за 6 самостоятельных решений из 12.':
+  groupField.value==='8'?'Все украшения и финал откроются за 8 самостоятельных решений из 16.':groupHint
 }
 groupField.onchange()
 $('#toCalendar').onclick=()=>calendar.open(()=>winter.show(7))
@@ -252,27 +254,42 @@ function celebrate(preview=false,still=false){
  const ornaments=state.decor.items.slice(0,preview?14:availableToys()).filter(item=>item.at!==null)
  const detail=ornaments.some(t=>t.kind==='cookie')?'Пряничный человечек мне даже подмигнул.':
   ornaments.some(t=>t.kind==='bells')?'Твои бубенцы я ещё из леса услышал.':
-  state.decor.snowAt!=null?'Снеговик встретил меня как родного.':'Верхушку видно аж из леса.'
+  state.decor.snowAt!=null?'Снеговик встретил меня как родного.':
+  (preview||rank()===7)?'Верхушку видно аж из леса.':'Как хорошо, что мы встретились на этой поляне!'
  const ending=preview?
   '<button id="toStudio" class="link">К примерке</button>':
-  (rank()>0?'<button class="link" id="decorate">Перевесить игрушки</button>':'')
+  (rank()>0?'<button class="link" id="decorate">Нарядить ёлку</button>':'')
+ const resume=preview?'':'<button class="primary continue-lesson" id="review">'+
+  (nextTask(state)<0?'К задачам':'Далее')+'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>'
  const links=preview?'<a href="./">На главную</a>':
-  '<button id="openCalendar">Прогнозы на ЕГЭ</button><button class="continue-lesson" id="review">'+(nextTask(state)<0?'К задачам':'Далее')+'</button><button id="again">Начать заново</button>'
- const greeting=Date.now()<new Date(2027,0,1).getTime()?'С наступающим':'С Новым годом'
+  ending+'<button id="openCalendar">Прогнозы на ЕГЭ</button><button id="again">Начать заново</button>'
+ const waiting=!preview&&!still&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+ const greeting='С Новым годом'
  game.innerHTML='<article class="letter" aria-labelledby="salutation">'+
   '<h2 id="salutation" tabindex="-1">'+greeting+',<br><em></em></h2>'+
-  '<p>Ну и ёлка у тебя! '+detail+'</p>'+
-  '<p>Пусть летом на экзамене будет так же: читаешь условие и уже знаешь, с чего начать. А пока отдыхай, каникулы всё-таки.</p>'+
+  '<p>'+detail+'</p>'+
+  '<p>Желаю, чтобы в новом году у тебя всё получалось. Пусть и на экзамене при первом взгляде на задачу сразу приходит идея, как её решить!</p>'+
   '<div class="signature">Дед Мороз</div>'+
-  '<div class="encore"><button id="replay" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.4 7.1M3 4v7h7"/></svg>Ещё раз салют</button>'+ending+'</div>'+
-  '<div class="afterword">'+links+'</div></article>'
+  '<div class="final-actions'+(waiting?' waiting':'')+'">'+
+  (waiting?'<button type="button" class="link" id="skipFlight">Пропустить анимацию</button>':'')+
+  '<div class="encore">'+resume+'<button id="replay" class="'+(preview?'primary':'link')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.4 7.1M3 4v7h7"/></svg>Ещё раз салют</button>'+(preview?ending:'')+'</div>'+
+  '<div class="afterword">'+links+'</div></div></article>'
  const first=preview?'Анна':player.first
  if(first)$('#salutation em').textContent=first+'!'
  else $('#salutation').textContent=greeting+'!'
+ const actions=game.querySelector('.final-actions'),skip=actions.querySelector('#skipFlight')
+ const allowNext=()=>{
+  if(!actions.isConnected||!actions.classList.contains('waiting'))return
+  const focused=document.activeElement===skip
+  actions.classList.remove('waiting')
+  skip.remove()
+  if(focused)$('#review').focus({preventScroll:true})
+ }
  const show=(rest=false,replay=false)=>{
   window.scrollTo(0,0)
-  winter.show(preview?7:rank(),state.decor,false,rest,replay)
+  winter.show(preview?7:rank(),state.decor,false,rest,replay,waiting&&!rest&&!replay?allowNext:null)
  }
+ if(skip)skip.onclick=()=>{allowNext();show(true)}
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)$('#replay').lastChild.textContent='Запустить салют'
  $('#replay').onclick=()=>{show(false,true);chime(7)}
  if(preview)$('#toStudio').onclick=()=>studio.tryAll(true)
@@ -430,7 +447,7 @@ function render(won=false){
     if(!p.first&&!p.test)api('hello',deviceId(),{name:p.input,group:p.group}).then(result=>{
      if(player!==p||result.sid!==p.sid||!result.first)return
      p.first=result.first
-     if($('#salutation'))$('#salutation').textContent=(Date.now()<new Date(2027,0,1).getTime()?'С наступающим':'С Новым годом')+', '+p.first+'!'
+     if($('#salutation'))$('#salutation').textContent='С Новым годом, '+p.first+'!'
     }).catch(()=>{})
    }
    if(await startIfReady(p,finish))return
@@ -482,7 +499,8 @@ addEventListener('storage',e=>{
  const s=read(player,state);decor.init(s)
  if(s.reviewed.join()!=state.reviewed.join()||s.solved.join()!=state.solved.join()||s.more.join()!=state.more.join()||s.tries.join()!=state.tries.join()||JSON.stringify(s.decor)!==JSON.stringify(state.decor)){
   if(!$('#studio').hidden)studio.close()
-  state=s;render()
+  state=s
+  if(!document.body.classList.contains('celebrating'))render()
  }
 })
 
@@ -525,8 +543,9 @@ teacher.start=async()=>{
   if(act==='clear'){store.remove(key(player.id));store.remove(draftKey());teacher.misses={};teacher.opened.clear();player.pending=null;enter(player)}
  }
  const group=groupNumber(new URLSearchParams(location.search).get('group'))||'2'
- const selected=lessonFor(group==='Адаптация'?4:1)||demoSet
- const goal=selected===demoSet||group==='Адаптация'?selected.set.length:group==='1'?15:group==='3'?12:9
+ const selected=lessonFor(variantFor(group))||(group==='7'||group==='8'?null:demoSet)
+ if(!selected){bar.remove();showPending(group);return}
+ const goal=selected===demoSet?selected.set.length:({1:15,2:9,3:12,4:9,5:9,6:9,7:6,8:8})[group]
  if(!selected.set.every(id=>teacher.keys[id])){
   bar.querySelector('b').textContent='Демо без ключей'
   bar.querySelector('[data-t="answer"]').hidden=true

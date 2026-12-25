@@ -254,7 +254,7 @@ dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border
 <div id="tables"></div><h2>Последние ответы</h2><ul id="feed"></ul></main>
 <dialog id="work"><button id="shut" class="round" aria-label="Закрыть">×</button><div id="tries"></div></dialog>
 <script src="/decor.js?v=43"></script><script src="/tree-painter.js?v=43"></script><script src="/clearing.js?v=43"></script>
-<script src="/tasks.js?v=43"></script><script nonce="NONCE_VALUE">
+<script src="/tasks.js?v=47"></script><script nonce="NONCE_VALUE">
 const expires=EXPIRES_MS,$=q=>document.querySelector(q)
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 function endSession(){document.body.hidden=true;location.replace('/admin')}
@@ -311,7 +311,10 @@ function draw(){
  groups()
  const list=shown()
  const selected=levels.find(l=>l.key===$('#level').value)
- $('#testLink').href=selected?'/?teacher='+selected.variant:'/?teacher'
+ const group=$('#group').value
+ const rehearsal=selected?.variant>=7?selected.variant:
+  (/^[1-8]$/.test(group)&&(!selected||Number(group)<=6)?group:2)
+ $('#testLink').href='/?teacher&group='+rehearsal
  $('#level').hidden=!levels.length
  $('#total').className='';$('#total').textContent='Всего '+data.students.length+', сейчас в игре '+data.students.filter(online).length
  const waiting=list.filter(s=>!Object.keys(s.tasks).length&&(!$('#level').value||s.level===$('#level').value))

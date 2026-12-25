@@ -160,3 +160,9 @@ body:has(#solution[open]){overflow:hidden}
  #solution .rc-mark{position:static}
  #solution.rc-confirm h2{font-size:25px}
 }
+#game .prompt .entry-sample{margin:8px 0 14px;padding:12px 15px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;background:#0002;border:1px solid currentColor}
+#game .prompt ol{padding-left:1.45em;margin:12px 0}
+#game .prompt li+li{margin-top:8px}
+#solution .prompt .entry-sample{color:#123454;background:#edf5fc;border:1px solid #cddfed;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 15px;line-height:1.55}
+#solution .prompt ol{padding-left:1.45em;margin:12px 0}
+#solution .prompt li+li{margin-top:8px}

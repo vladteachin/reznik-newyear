@@ -17,19 +17,19 @@ const start=(sid,task)=>post('startFinale',{task},sid)
 const data=async()=>await (await admin('/api/admin?data=1')).json()
 const command=()=>({method:'POST',headers:{'X-HNC-Action':'finales'},body:new URLSearchParams({action:'finales',confirm:'yes'})})
 const send=async()=>await (await admin('/api/admin',command())).json()
-test('проверка связи ничего не записывает, шесть групп и адаптация получают общий вариант и отдельную адаптацию',async()=>{
+test('проверка связи ничего не записывает, восемь групп получают свои варианты',async()=>{
  assert.deepEqual(await(await request('/api/game?ready=1')).json(),{ready:true})
  assert.equal((await data()).students.length,0)
  const ids=new Set()
  const device=randomUUID()
- for(const [group,expected] of [['1',1],['2',1],['3',1],['4',1],['5',1],['6',1],['Адаптация',4]]){
+ for(const [group,expected] of [['1',1],['2',1],['3',1],['4',1],['5',1],['6',1],['7',7],['8',8]]){
   const u=await hello('Ученик Примерный',group,device)
   assert.equal(u.group,group);assert.equal(u.variant,expected)
   assert.equal(u.pass,undefined);ids.add(u.sid)
  }
- assert.equal(ids.size,7)
+ assert.equal(ids.size,8)
  assert.deepEqual(await post('clearing',{},[...ids][0]),{error:'verify'})
- assert.equal((await hello('Тест Снег','7')).error,'need_group')
+ assert.equal((await hello('Тест Снег','9')).error,'need_group')
 })
 test('первая ошибка, отказ от разбора, повторные попытки, просмотр после успеха не отнимает балл',async()=>{
  const device=randomUUID(),name='Алёна Тестовая',task='v3-1'
@@ -64,7 +64,7 @@ test('просмотр после одной ошибки даёт ноль то
  assert.ok(row.tasks[task].revealed)
 })
 test('команда преподавателя закрепляет конкретную задачу, исключает неактивных и срабатывает один раз',async()=>{
- const first=(await hello('Первая Звезда')).sid,second=(await hello('Второй Снег','Адаптация')).sid
+ const first=(await hello('Первая Звезда')).sid,second=(await hello('Второй Снег','7')).sid
  const absent=(await hello('Третий Ветер','6')).sid
  const x='v3-7',y='v3-8'
  await ping(first,x);await ping(second,y);await ping(absent,x);await ping(absent,'')
@@ -130,9 +130,9 @@ test('рабочий вход не записывает посещение до 
  assert.deepEqual(calls,['ny_exam_ready','ny_exam_ready','ny_hello'])
 })
 test('после входа сразу открывается назначенный вариант, пустая группа не получает запасных задач',async()=>{
- const groupMap=[['1',1],['2',1],['3',1],['4',1],['5',1],['6',1],['Адаптация',4]]
+ const groupMap=[['1',1],['2',1],['3',1],['4',1],['5',1],['6',1],['7',7],['8',8]]
  const sample={bank:{},order:[],rows:[]}
- appendLessons([1,4].map(variant=>({variant,tasks:[{
+ appendLessons([1,7,8].map(variant=>({variant,tasks:[{
    id:'lesson-'+variant+'-demo',num:1,title:'Пример',html:'<p>Проверка</p>'}]})),null,sample)
  const src=read('../game.js'),controls={}
  let opened,pending,calls=0
@@ -154,11 +154,11 @@ test('после входа сразу открывается назначенн
   assert.equal(opened?.set[0],'lesson-'+variant+'-demo')
  }
  opened=null;context.levels=sample.order.slice(0,1)
- await signIn('Пример Зимний','Адаптация')
- assert.equal(opened,null);assert.equal(pending,'Адаптация')
+ await signIn('Пример Зимний','8')
+ assert.equal(opened,null);assert.equal(pending,'8')
  context.levels=[]
  await signIn('Пример Зимний','2')
- assert.equal(opened,null);assert.equal(pending,'2');assert.equal(calls,7)
+ assert.equal(opened,null);assert.equal(pending,'2');assert.equal(calls,8)
 })
 test('принимаем текстовый разбор без программы и отклоняем пустые разборы',()=>{
  const id='lesson-1-example',sets=[{variant:1,tasks:[{id,num:1,title:'Пример',html:'<p>Пример</p>'}]}]
@@ -174,13 +174,13 @@ test('принимаем текстовый разбор без программ
 test('варианты разной длины, варианты с разборами и финал с нулём баллов',()=>{
  const sample={bank:{},order:[],rows:[]}
  const lengths=[3,16]
- appendLessons(lengths.map((n,k)=>({variant:k?4:1,tasks:Array.from({length:n},(_,i)=>({
-   id:'lesson-'+(k?4:1)+'-'+(i+1),num:i+1,title:'Пример',html:'<p>Пример</p>'}))})),null,sample)
+ appendLessons(lengths.map((n,k)=>({variant:k?7:1,tasks:Array.from({length:n},(_,i)=>({
+   id:'lesson-'+(k?7:1)+'-'+(i+1),num:i+1,title:'Пример',html:'<p>Пример</p>'}))})),null,sample)
  const context={levels:sample.order}
  const code=read('../data.js')+'\n;({makePlayer,fresh,markReviewed,markDone,completed,independent,score,nextTask,toyCount,lessonFor})'
  const lib=runInNewContext(code,context)
  for(const [k,n] of lengths.entries()){
-   const p=lib.makePlayer({sid:'demo'},lib.lessonFor(k?4:1).key)
+   const p=lib.makePlayer({sid:'demo'},lib.lessonFor(k?7:1).key)
    assert.equal(p.required,n);assert.ok(p.lesson)
    for(let wins=0;wins<=n;wins++){
     const s=lib.fresh(n,0)
@@ -316,5 +316,89 @@ test('единый пробник, три цели и продолжение б�
  assert.equal((await compare(other,ids[4])).ok,true)
  assert.equal((await claim(other,ids[4])).start,true)
  assert.equal((await command()).scheduled,0)
+ }finally{await db.close()}
+})
+
+test('группы 7 и 8 получают общую часть, отдельный прогресс и финал после 6 и 8 самостоятельных решений',async()=>{
+ const rows=JSON.parse(read('lesson-sets.json'))
+ const sets=rows.filter(l=>[7,8].includes(l.variant)).map(l=>l.tasks)
+ const withoutId=({id,...rest})=>rest
+ assert.deepEqual(sets[0].map(withoutId),sets[1].slice(0,12).map(withoutId))
+ assert.equal(new Set(sets.flat().map(t=>t.id)).size,28)
+ assert.ok(sets.flat().every(t=>!('answer' in t)&&!('solution' in t)))
+ const groups=(await import('../api/_groups.js')).default
+ const levels=rows.map(({variant,tasks})=>({key:'lesson-'+variant,variant,set:tasks.map(t=>t.id)}))
+ const lib=runInNewContext(read('../data.js')+'\n;({makePlayer,fresh,markReviewed,markDone,score,nextTask,toyCount,reachedFinale,variantFor,teacher})',{levels})
+ const db=new PGlite(),key=randomUUID()
+ const run=async(sql,args)=>(await db.query(sql,args)).rows[0]?.r
+ try{
+  await db.exec(read('schema.sql'))
+  await run("insert into ny_config values('server',$1)",[createHash('sha256').update(key).digest('hex')])
+  const check=(sid,id,answer='example')=>run("select ny_check($1,$2,$3,$4,'print(123456)') r",[key,sid,id,answer])
+  const finale=(sid,id)=>run('select ny_start_finale($1,$2,$3) r',[key,sid,id])
+  const join=(sid,g)=>run("select ny_hello($1,$2,'Зимний Пример',$3) r",[key,sid,g])
+  const tick=sid=>run("update ny_attempts set at=now()-interval '1 minute' where sid=$1",[sid])
+  const show=()=>run('select ny_show_finales($1) r',[key])
+  for(const g of ['7','8']){
+   const {key:level,set}=levels.find(l=>l.variant===Number(g))
+   await run("insert into ny_tasks(id,level,pos,num,title,answer,solution) select id,$1,num,num::text,'Пример','example','[{\"text\":\"пример\"}]' from unnest($2::text[]) with ordinality as x(id,num)",[level,set])
+   assert.equal(await run('select ny_exam_ready($1,$2,$3) r',[key,level,set]),true)
+  }
+  for(const [g,n,goal] of [['7',12,6],['8',16,8]]){
+   const {key:level,set}=levels.find(l=>l.variant===Number(g))
+   assert.equal(set.length,n)
+   assert.equal(groups.goal(g),goal);assert.equal(groups.variant(g),Number(g))
+   assert.equal(lib.variantFor(g),Number(g))
+   const sid=randomUUID(),u=await join(sid,g)
+   const p=lib.makePlayer({sid,...u,group:g,goal:groups.goal(g)},level),s=lib.fresh(n,0)
+   assert.equal(p.goal,goal);assert.equal(p.required,n)
+   const other=sets[g==='7'?1:0][0].id
+   await assert.rejects(check(sid,other),/unknown task/)
+   await check(sid,set[0],'miss')
+   await run('select ny_reveal($1,$2,$3)',[key,sid,set[0]])
+   lib.markReviewed(s,0)
+   assert.equal((await check(sid,set[0])).ok,false)
+   for(let j=1;j<=goal;j++){
+    await tick(sid)
+    assert.equal((await check(sid,set[j])).ok,true)
+    s.current=j;lib.markDone(s,j)
+    assert.equal(lib.toyCount(s,true,goal)===14,j===goal)
+    assert.equal(lib.score(s,goal)===7,j===goal)
+    assert.equal(lib.reachedFinale(s,p),j===goal)
+    assert.equal((await finale(sid,set[j])).start,j===goal)
+   }
+   assert.equal(lib.nextTask(s),goal+1)
+   assert.equal((await join(sid,g)).finalSeen,true)
+   assert.equal((await check(sid,set[goal+1])).ok,true)
+   assert.equal((await finale(sid,set[goal+1])).start,false)
+   assert.equal((await show()).scheduled,0)
+   const early=randomUUID()
+   await join(early,g)
+   assert.equal((await run('select ny_ping($1,$2,$3,$4) r',[key,early,level,set[0]])).known,true)
+   assert.equal((await show()).scheduled,1)
+   assert.equal((await finale(early,set[0])).start,false)
+   assert.equal((await check(early,set[0])).ok,true)
+   assert.equal((await finale(early,set[0])).start,true)
+   assert.equal((await show()).scheduled,0)
+   const zero=randomUUID()
+   await join(zero,g)
+   for(const [j,id] of set.entries()){
+    if(j%5===0)await tick(zero)
+    await check(zero,id,'miss')
+    await run('select ny_reveal($1,$2,$3)',[key,zero,id])
+    assert.equal((await finale(zero,id)).start,j===n-1)
+   }
+   for(const [num,expected,wrong,right] of [[8,'Q','q',' Q '],[9,'[1, 11]','[11, 1]','[ 1,11 ]'],[10,'[-11, 7]','[-1 1,7]','[-11,7]']]){
+    const id=set[num-1],who=randomUUID()
+    await join(who,g)
+    await run('update ny_tasks set answer=$1 where id=$2',[expected,id])
+    lib.teacher.keys={[id]:{answer:expected}}
+    for(const [answer,ok] of [[wrong,false],[right,true]]){
+     assert.equal((await check(who,id,answer)).ok,ok)
+     assert.equal(lib.teacher.reply('check',{task:id,answer}).ok,ok)
+    }
+    await run("select ny_ping($1,$2,'','')",[key,who])
+   }
+  }
  }finally{await db.close()}
 })

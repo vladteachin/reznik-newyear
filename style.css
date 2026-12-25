@@ -223,12 +223,19 @@ body:not(.playing) .land,.land.has-visits{background:#071730 url(art/village.web
 .lesson-progress progress::-moz-progress-bar{background:var(--gold)}
 #game .tabs.assigned{grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;margin:12px 0}
 #game .tabs.assigned button{height:36px;border-radius:9px}
-#game .afterword .continue-lesson{background:var(--gold);color:#08203b;padding:9px 22px;border-radius:11px;font-weight:650;text-decoration:none}
-#game .afterword .continue-lesson:hover{background:#ffdf8a}
+.final-actions{position:relative}
+.final-actions.waiting :is(.encore,.afterword){visibility:hidden;pointer-events:none}
+.final-actions #skipFlight{position:absolute;inset:0 auto auto 0;color:#d4e4f9;font-size:14px;padding-block:12px}
+.final-actions #skipFlight:hover{color:var(--gold)}
+.final-actions .encore .continue-lesson{min-width:145px;justify-content:space-between}
+.final-actions #replay.link{display:inline-flex;align-items:center;gap:7px;padding:8px 0;color:#d6e5fa}
+.final-actions #replay.link:hover,.final-actions .afterword button:hover{color:var(--gold)}
+.final-actions .afterword #decorate{background:none;border:0;padding:0;color:var(--gold);font-size:inherit;display:inline;width:auto;margin:0}
 .testing.celebrating #teacher{display:none}
+@media(max-width:799px){.final-actions #skipFlight{margin:auto;inset-inline:0;width:max-content}}
 @media(prefers-reduced-motion:no-preference){
- .celebrating #game .continue-lesson{animation:lesson-resume .35s ease 1.8s backwards}
- @keyframes lesson-resume{from{opacity:0;visibility:hidden;transform:translateY(4px)}to{opacity:1;visibility:visible;transform:none}}
+ .celebrating .final-actions:not(.waiting) :is(.encore,.afterword){animation:lesson-resume .4s ease-out backwards}
+ @keyframes lesson-resume{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 }
 .prompt{overflow-wrap:anywhere;overflow-x:auto}
 .prompt .expr{font-family:Georgia,serif;font-size:1.04em}

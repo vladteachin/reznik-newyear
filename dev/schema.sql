@@ -95,7 +95,7 @@ create or replace function public.ny_exam_ready(p_key text,p_level text,p_tasks 
 returns boolean language plpgsql stable security definer set search_path=public,pg_temp as $$
 begin
   perform ny_guard(p_key);
-  return coalesce(cardinality(p_tasks)>0 and p_level in ('lesson-1','lesson-4')
+  return coalesce(cardinality(p_tasks)>0 and p_level in ('lesson-1','lesson-7','lesson-8')
     and not exists(
       select 1 from unnest(p_tasks) as requested(id)
       where not exists(
@@ -127,7 +127,7 @@ begin
       where s.sid=p_sid and exists(select 1 from ny_tasks t where t.id=p_task and t.level=p_level)
         and (p_level not like 'lesson-%' or
           (p_level='lesson-1' and s.grp in ('1','2','3','4','5','6')) or
-          (p_level='lesson-4' and s.grp='Адаптация'));
+          (s.grp in ('7','8') and p_level='lesson-'||s.grp));
   end if;
   return jsonb_build_object('known',found,'pending',ny_target(p_sid),
     'seen',exists(select 1 from ny_finales where sid=p_sid and shown_at is not null));
@@ -150,11 +150,13 @@ end $$;
 create or replace function public.ny_start_finale(p_key text,p_sid uuid,p_task text) returns jsonb
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare goal int; winners int; finished int; total int; issued boolean;
+        cohort text; lesson text; pattern text; required int;
 begin
   perform ny_guard(p_key);
   select case when s.grp='1' then 15 when s.grp='3' then 12
-              when s.grp in ('2','4','5','6') then 9 end
-    into goal from ny_students s where s.sid=p_sid for update;
+              when s.grp in ('2','4','5','6') then 9
+              when s.grp='7' then 6 when s.grp='8' then 8 end, s.grp
+    into goal,cohort from ny_students s where s.sid=p_sid for update;
   if not found or not (exists(select 1 from ny_attempts where sid=p_sid and task=p_task and ok)
       or exists(select 1 from ny_reveals where sid=p_sid and task=p_task))
     then return jsonb_build_object('start',false); end if;
@@ -162,18 +164,21 @@ begin
     then return jsonb_build_object('start',false,'seen',true); end if;
 
   if ny_target(p_sid) is distinct from p_task then
-    -- Считаем разные задачи общего пробника. Разбор даёт завершение, но не балл.
+    -- Считаем только задачи своего варианта. Разбор завершает задачу без балла.
+    lesson:=case when cohort in ('7','8') then 'lesson-'||cohort else 'lesson-1' end;
+    pattern:=case when cohort in ('7','8') then lesson||'-adapt-%' else 'lesson-1-exam4-%' end;
+    required:=case cohort when '7' then 12 when '8' then 16 else 27 end;
     if goal is null or not exists(select 1 from ny_tasks where id=p_task
-           and level='lesson-1' and id like 'lesson-1-exam4-%') then
+           and level=lesson and id like pattern) then
       return jsonb_build_object('start',false);
     end if;
     select count(*) filter(where won),count(*) filter(where won or reviewed),count(*)
       into winners,finished,total from (
        select exists(select 1 from ny_attempts a where a.sid=p_sid and a.task=t.id and a.ok) as won,
               exists(select 1 from ny_reveals r where r.sid=p_sid and r.task=t.id) as reviewed
-       from ny_tasks t where t.level='lesson-1' and t.id like 'lesson-1-exam4-%'
+       from ny_tasks t where t.level=lesson and t.id like pattern
       ) progress;
-    if winners<goal and (total<>27 or finished<>total) then
+    if winners<goal and (total<>required or finished<>total) then
       return jsonb_build_object('start',false);
     end if;
   end if;
@@ -218,13 +223,18 @@ begin
   if t.level like 'lesson-%' and not exists(
     select 1 from ny_students s where s.sid=p_sid and t.level=case
       when s.grp in ('1','2','3','4','5','6') then 'lesson-1'
-      when s.grp='Адаптация' then 'lesson-4' end
+      when s.grp in ('7','8') then 'lesson-'||s.grp end
   ) then raise exception 'unknown task'; end if;
   if length(regexp_replace(coalesce(p_code,''),'\s','','g'))<10 then return jsonb_build_object('error','code'); end if;
   if ny_clean(p_answer)='' then return jsonb_build_object('error','answer'); end if;
   select count(*) into recent from ny_attempts where sid=p_sid and at>now()-interval '12 seconds';
   if recent>=6 then return jsonb_build_object('error','slow'); end if;
-  good := ny_clean(p_answer)=ny_clean(t.answer);
+  good := case
+    when t.id ~ '^lesson-[78]-adapt-(6|8)$' then btrim(p_answer)=btrim(t.answer)
+    when t.id ~ '^lesson-[78]-adapt-(9|10)$' then
+      regexp_replace(btrim(p_answer),'\s*([\[\],])\s*','\1','g')=
+      regexp_replace(btrim(t.answer),'\s*([\[\],])\s*','\1','g')
+    else ny_clean(p_answer)=ny_clean(t.answer) end;
   insert into ny_attempts(sid,task,answer,code,ok) values(p_sid,p_task,left(p_answer,200),left(p_code,20000),good);
   update ny_students set seen_at=now(), playing_at=now(), task=p_task, level=t.level where sid=p_sid;
   select count(*) into bad from ny_attempts where sid=p_sid and task=p_task and not ok;
