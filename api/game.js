@@ -1,5 +1,6 @@
 'use strict';
 const rpc = require('./_rpc.js');
+const groups = require('./_groups.js');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const text = (v, n) => String(v ?? '').slice(0, n);
 const actions = {
@@ -19,6 +20,13 @@ module.exports = async function game(req, res) {
   const send = (status, data) => { res.statusCode = status; res.end(JSON.stringify(data)); };
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  if (req.method === 'GET' && new URL(req.url,'http://x').searchParams.has('ready')) {
+    try { await groups.status(); return send(200,{ready:true}); }
+    catch (e) {
+      const stage = /^(identity|environment|analytics \d{3}|empty)$/.test(e.message) ? e.message : 'offline';
+      return send(503,{ready:false,stage});
+    }
+  }
   if (req.method !== 'POST') return send(405, {error: 'method'});
   let b;
   try { b = await body(req); } catch { return send(400, {error: 'body'}); }
