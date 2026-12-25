@@ -36,6 +36,8 @@ function groupNumber(value) {
   if (typeof value !== 'string' || value.length > 20) return '';
   return /^(?:(?:группа|гр\.?)\s*)?[№#]?\s*0?([1-6])$/iu.exec(value.trim())?.[1] || '';
 }
+// План распределения. Выбор самих заданий пока остаётся прежним.
+const variantByGroup = {1:1, 2:2, 3:3, 4:2, 5:2, 6:2};
 async function login(req, b, send) {
   if (tooMany(req)) return send(429, {error:'slow'});
   const input = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g,' ').replace(/[‐‑–—]/g,'-').replace(/[’ʼ]/g,"'") : '';
@@ -58,7 +60,7 @@ async function login(req, b, send) {
     if (!Array.isArray(solved)) throw Error();
     const [first,last] = name.split(' ');
     const privateFirst = !single && !input.includes(' ');
-    return send(200,{sid,solved,group,name:privateFirst ? last : name,
+    return send(200,{sid,solved,group,variant:variantByGroup[group],name:privateFirst ? last : name,
       first:privateFirst && solved.length<7 ? '' : first});
   } catch { return send(503,{error:'offline'}); }
 }

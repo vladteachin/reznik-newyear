@@ -35,8 +35,9 @@ test('пустая группа, другой формат и номера вн�
 test('доступны 6 групп, номер нормализуется, тёзки не смешиваются',async()=>{
  const ids=new Set()
  for(const group of ['1','2','3','4','5','6']){
-  const a=await post('hello',{name:'Искра',group})
+  const a=await post('hello',{name:'Искра',group,variant:99})
   assert.equal(a.group,group)
+  assert.equal(a.variant,[1,2,3,2,2,2][Number(group)-1])
   assert.ok(a.sid)
   ids.add(a.sid)
   assert.equal((await post('hello',{name:'искра',group:' Группа № 0'+group+' '})).sid,a.sid)
