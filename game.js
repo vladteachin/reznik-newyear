@@ -120,85 +120,44 @@ async function ping(){
 setInterval(ping,10000)
 document.addEventListener('visibilitychange',()=>ping())
 const esc=v=>String(v).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')
-function solutionText(parts){
- return parts.map(p=>{
-  if(p.code)return '<pre><code>'+esc(p.code)+'</code></pre>'
-  if(p.img)return '<img src="'+esc(p.img)+'" alt="'+esc(p.alt||'')+'" loading="lazy">'
-  const text=esc(p.text)
-  if(p.heading)return '<h3>'+text+'</h3>'
-  if(p.output)return '<pre class="solution-result"><samp>'+text+'</samp></pre>'
-  if(p.formula)return '<p class="solution-formula"><code>'+text+'</code></p>'
-  return '<p>'+text+'</p>'
- }).join('')
-}
-function reviewShell(box,title){
- box.innerHTML='<button class="round shut" aria-label="Закрыть">×</button><h2 id="solutionTitle">'+title+'</h2>'
- box.setAttribute('aria-labelledby','solutionTitle')
- box.querySelector('.shut').onclick=()=>box.close()
-}
 function updateReview(i,solved){
  if(solved)markDone(state,i)
  else markReviewed(state,i)
  persist()
 }
-async function openSolution(i){
- const p=player,box=$('#solution'),id=p.set[i]
- if(box.open)return
- const forfeit=p.reviews&&!isDone(state,i)&&!isReviewed(state,i)
- box.classList.toggle('confirm-review',forfeit)
- box.oncancel=null;box.onclose=null
- function present(parts){
-  box.classList.remove('confirm-review')
-  reviewShell(box,'Разбор задачи')
-  const note=isReviewed(state,i)?'<p class="review-note">Разобрано с подсказкой. За эту задачу 0 баллов.</p>':''
-  const finish=!state.finalSeen&&(completed(state)||player.pending===id)
-  box.insertAdjacentHTML('beforeend',note+solutionText(parts)+'<button class="primary review-return">'+(finish?'К Деду Морозу':'К задачам')+'</button>')
-  box.querySelector('.review-return').onclick=()=>box.close()
-  box.scrollTop=0
-  box.querySelector('.shut').focus({preventScroll:true})
- }
- if(!forfeit){
-  reviewShell(box,'Разбор задачи')
-  box.insertAdjacentHTML('beforeend','<p>Достаю из мешка…</p>');box.showModal()
-  try{
-   const parts=await api('solution',p.sid,{task:id})
-   if(!Array.isArray(parts)||!parts.length)throw Error('empty')
-   if(box.open&&player===p&&state.current===i)present(parts)
-  }catch{if(box.open&&box.querySelector('p'))box.querySelector('p').textContent='Разбор не загрузился. Попробуй ещё раз.'}
-  return
- }
- reviewShell(box,'Открыть решение?')
- box.insertAdjacentHTML('beforeend','<p class="review-warning">За эту задачу будет 0 баллов. Игрушку за неё уже не получить.</p><p>Ты увидишь пошаговый разбор задачи. Дед Мороз всё равно придёт в финале.</p><div class="review-actions"><button class="primary" id="keepTrying" autofocus>Продолжить решать</button><button class="link" id="revealCode">Открыть решение и получить 0 баллов</button></div><p class="review-status" role="status"></p>')
- $('#keepTrying').onclick=()=>box.close()
- box.onclose=()=>{if(player===p&&state.current===i)$('#check input')?.focus()}
- $('#revealCode').onclick=async()=>{
-  if($('#revealCode').disabled)return
-  box.oncancel=e=>e.preventDefault()
-  for(const b of box.querySelectorAll('button'))b.disabled=true
-  box.querySelector('.review-status').textContent='Загружаю решение…'
-  try{
-   const r=await api('reveal',p.sid,{task:id,confirm:true})
-   if(!Array.isArray(r.solution)||!r.solution.length||(!r.solved&&!r.revealed))throw Error('unavailable')
-   if(player!==p||!box.open)return
-   updateReview(i,r.solved)
-   signalFor(p,r)
-   const finish=reachedFinale(state,p)
-   box.oncancel=null
-   box.onclose=async()=>{
+function openSolution(i){
+ const p=player,id=p.set[i],confirm=p.reviews&&!isDone(state,i)&&!isReviewed(state,i)
+ solutionCard.open($('#solution'),{
+  num:bank[id][0],confirm,draft:draft(id),question:game.querySelector('.prompt'),
+  async load(){
+   let parts
+   if(confirm){
+    const r=await api('reveal',p.sid,{task:id,confirm:true})
+    if(!Array.isArray(r.solution)||!r.solution.length||(!r.solved&&!r.revealed))throw Error('unavailable')
     if(player!==p)return
-    if(await startIfReady(p,finish))return
+    updateReview(i,r.solved)
+    signalFor(p,r)
+    parts=r.solution
+   }else{
+    parts=await api('solution',p.sid,{task:id})
+   }
+   if(player!==p||!Array.isArray(parts))throw Error('unavailable')
+   const finish=!state.finalSeen&&(reachedFinale(state,p)||p.pending===id)
+   return {parts,reviewed:isReviewed(state,i),solved:isDone(state,i),finish}
+  },
+  async onClose(loaded){
+   if(player!==p)return
+   if(confirm&&!loaded){
+    if(state.current===i)$('#check input')?.focus()
+    return
+   }
+   if(await startIfReady(p))return
+   if(confirm&&loaded){
     render()
     $('#next')?.focus()
    }
-   present(r.solution)
-  }catch(error){
-   box.oncancel=null
-   for(const b of box.querySelectorAll('button'))b.disabled=false
-   box.querySelector('.review-status').textContent=error.message==='unavailable'?
-    'Разбор пока недоступен. Баллы сохранены.':'Связь прервалась. Обнови страницу, чтобы проверить, сохранился ли выбор.'
   }
- }
- box.showModal()
+ })
 }
 function retryOptions(i){
  const block=document.createElement('div')
@@ -487,7 +446,7 @@ function render(won=false){
   magic.snowball($('.card'))
   if(p.reviews){
    if(state.help[i]&&!$('#openSolution'))retryOptions(i)
-   note.textContent=state.help[i]?'Ответ пока не сошёлся. Попробуй ещё раз или открой решение.':'Ответ пока не сошёлся. Попробуй ещё раз.'
+   note.textContent=state.help[i]?'Пока не сходится. Можешь исправить ответ или посмотреть разбор.':'Ответ пока не сошёлся. Попробуй ещё раз.'
    field.select()
    return
   }

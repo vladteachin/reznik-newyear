@@ -117,12 +117,6 @@
 #code:focus{outline:2px solid var(--gold);outline-offset:1px}
 .answer{display:flex;gap:10px;margin-top:12px}.answer input{flex:1;min-width:0}.answer .primary{width:auto;margin:0}
 #openSolution{display:block;margin-top:14px}
-#solution{max-width:min(900px,94vw);width:100%;max-height:88vh;overflow:auto}
-#solution pre{background:#061226;border-radius:12px;padding:16px;overflow:auto;font:15px/1.55 ui-monospace,Menlo,Consolas,monospace;tab-size:4}
-#solution img{max-width:100%;height:auto;border-radius:12px;display:block;margin:16px auto}
-#solution h3{margin:24px 0 12px;color:var(--gold);line-height:1.28}
-#solution .solution-formula,#solution .solution-result{background:#102e47;border-left:3px solid #6fcebc;padding:12px 15px;border-radius:8px;overflow-wrap:anywhere}
-#solution .solution-formula{user-select:all;white-space:pre-wrap}
 /* Ёлка из огоньков */
 #swirl{position:fixed;inset:0;width:100vw;height:100vh;z-index:40;cursor:pointer}
 /* Табло */
@@ -153,7 +147,6 @@ body.advent.advent main{width:68%;max-width:1160px;margin:0 auto;padding:0 0 5vh
 /* Длинные условия */
 .prompt h3{margin:20px 0 8px;font:400 20px Georgia,serif;color:var(--gold)}.prompt .math{font-family:'Times New Roman',Times,serif;font-size:1.12em}#code:placeholder-shown{white-space:pre-wrap}#code::placeholder{color:#8fabc9}
 .prompt .how{color:var(--gold)}.prompt .recall{margin:0 0 16px;padding:12px 16px;border:1px solid var(--line);border-radius:12px}.prompt sub,.prompt sup{line-height:0}
-#solution p{line-height:1.6}#solution img[src$=".svg"]{width:min(440px,100%)}
 
 /* Группа, добавка, лайфхаки */
 #login .second{margin-top:14px}
