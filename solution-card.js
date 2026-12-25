@@ -152,7 +152,6 @@ const solutionCard=(()=>{
   box.innerHTML=header(num,confirm?'Открыть решение?':'Разбор задачи')+
    '<div class="rc-choice">'+(confirm?
     '<p>Если откроешь разбор, за это задание будет <strong>0 баллов</strong>. Получить за него игрушку уже не получится.</p>'+
-    '<p>Остальные награды сохранятся. Дед Мороз всё равно придёт в финале.</p>'+
     '<button class="primary" type="button" id="keepTrying" autofocus>Продолжить решать'+icon('next')+'</button>'+
     '<button type="button" id="revealCode">'+icon('book')+'Открыть без награды</button>':'')+
     '<div role="status" class="rc-status"></div></div>'
