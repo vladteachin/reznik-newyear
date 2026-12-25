@@ -14,10 +14,9 @@ const here=fileURLToPath(new URL('.',import.meta.url)),root=join(here,'..')
 const port=+process.argv[2]||8027,temp=process.argv[3]==='память'
 const groveDemo=temp&&process.argv[4]==='поляна'
 if(groveDemo){
- process.env.NY_VERIFY_GROUPS='1'
  process.env.NY_CLEARING_ENABLED='1'
 }
-globalThis.nyGroups=demoGroups
+if(groveDemo||process.env.NY_DEMO_GROUPS==='1')globalThis.nyGroups=demoGroups
 process.env.NY_SERVER_KEY='development-only-student-identities'
 const db=new PGlite(temp?undefined:join(here,'data'))
 await db.exec(readFileSync(join(here,'schema.sql'),'utf8'))

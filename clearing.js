@@ -31,7 +31,7 @@ const grove=(()=>{
  function sync(p,state,now=false){
   if(!p.pass||p.test||!state.decor)return
   const {id,sid,pass,level}=p, design=decor.forClearing(state.decor)
-  design.items=design.items.slice(0,decor.amount(score(state)))
+  design.items=design.items.slice(0,toyCount(state,p.lesson))
   const slot=pending.get(id)||{}
   pending.set(id,slot)
   slot.next=JSON.stringify({sid,pass,level,design})
@@ -121,7 +121,7 @@ const grove=(()=>{
   })
   if(focusTree&&!focusTree.isConnected)hideTip()
   notice.hidden=!!trees.length
-  notice.textContent='Здесь появятся ёлки учеников, когда они выберут уровень.'
+  notice.textContent='Здесь появятся ёлки учеников, когда они начнут решать задачи.'
   if(resized||!terrain.style.width)layout()
   if(changed.length){
    for(const [b,tree] of changed)paint(b.firstChild,tree)

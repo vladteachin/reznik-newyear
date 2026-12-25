@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#071730">
 <meta name="robots" content="noindex">
 <title>Happy New Code · Reznik Education</title>
-<link rel="stylesheet" href="style.css?v=40">
-<link rel="stylesheet" href="studio.css?v=40">
-<link rel="stylesheet" href="advent.css?v=40">
-<link rel="stylesheet" href="clearing.css?v=40">
+<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="studio.css?v=42">
+<link rel="stylesheet" href="advent.css?v=42">
+<link rel="stylesheet" href="clearing.css?v=42">
 <link rel="preload" href="art/tree.webp" as="image">
 <link rel="preload" href="art/village.webp" as="image">
 <script>
@@ -21,19 +21,19 @@ addEventListener('error',e=>{
  document.documentElement.append(box)
 },true)
 </script>
-<script defer src="tasks.js?v=40"></script>
-<script defer src="data.js?v=40"></script>
-<script defer src="calendar.js?v=40"></script>
-<script defer src="decor.js?v=40"></script>
-<script defer src="finale.js?v=40"></script>
-<script defer src="visits.js?v=40"></script>
-<script defer src="tree-painter.js?v=40"></script>
-<script defer src="clearing.js?v=40"></script>
-<script defer src="winter.js?v=40"></script>
-<script defer src="studio.js?v=40"></script>
-<script defer src="game.js?v=40"></script>
-<script defer src="magic.js?v=40"></script>
-<script defer src="show.js?v=40"></script>
+<script defer src="tasks.js?v=42"></script>
+<script defer src="data.js?v=42"></script>
+<script defer src="calendar.js?v=42"></script>
+<script defer src="decor.js?v=42"></script>
+<script defer src="finale.js?v=42"></script>
+<script defer src="visits.js?v=42"></script>
+<script defer src="tree-painter.js?v=42"></script>
+<script defer src="clearing.js?v=42"></script>
+<script defer src="winter.js?v=42"></script>
+<script defer src="studio.js?v=42"></script>
+<script defer src="game.js?v=42"></script>
+<script defer src="magic.js?v=42"></script>
+<script defer src="show.js?v=42"></script>
 </head>
 <body>
 <div class="land" aria-hidden="true"><canvas id="night"></canvas><canvas id="visitor" hidden></canvas><canvas id="scene"></canvas><canvas id="air"></canvas></div>
@@ -48,16 +48,28 @@ addEventListener('error',e=>{
  <p class="lead">Решаешь задачу по информатике, получаешь<br>игрушку и вешаешь на свою ёлку.</p>
  <form id="login">
  <label for="student">Имя и фамилия</label>
- <div class="field"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><input id="student" autocomplete="off" placeholder="Маша Иванова или Маша" aria-describedby="warning" maxlength="80" required></div>
- <label for="group" class="second">Номер группы</label>
- <div class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3 6 21M18 3l-4 18M4 9h17M3 15h17"/></svg><input id="group" autocomplete="off" inputmode="numeric" placeholder="От 1 до 6" aria-describedby="groupHelp warning" maxlength="20" required></div>
+ <div class="field"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><input id="student" autocomplete="off" placeholder="Маша Иванова" aria-describedby="warning" maxlength="80" required></div>
+ <label for="group" class="second">Группа</label>
+ <div class="field group-picker">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.3"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.3 3.3 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6"/></svg>
+  <select id="group" autocomplete="off" required aria-describedby="groupHelp warning">
+   <option value="" disabled selected>Выбери свою группу</option>
+   <option value="1">Группа 1</option>
+   <option value="2">Группа 2</option>
+   <option value="3">Группа 3</option>
+   <option value="4">Группа 4</option>
+   <option value="5">Группа 5</option>
+   <option value="6">Группа 6</option>
+   <option value="Адаптация">Адаптация</option>
+  </select>
+  <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+ </div>
  <p id="groupHelp">Номер группы указан в названии твоего чата в Telegram.</p>
  <div id="warning" role="alert"></div>
  <button class="primary" id="start">Наряжать ёлку</button>
  </form>
  <button id="toCalendar"><img src="art/day-owl.webp" alt="" width="64" height="64"><span><b>Прогнозы на ЕГЭ</b>Предсказания и лайфхаки</span></button>
 </section>
-<section id="levels" hidden></section>
 <section id="calendar" aria-label="Адвент-календарь" hidden></section>
 <section id="game" hidden></section>
 <section id="studio" aria-label="Ёлка" hidden></section>
@@ -68,11 +80,11 @@ addEventListener('error',e=>{
 <canvas id="magic" hidden aria-hidden="true"></canvas>
 <div id="announce" role="status" aria-live="polite"></div>
 <dialog id="rules"><button id="close" class="round" aria-label="Закрыть">×</button><h2>Как играть</h2>
-<p>Выбери погоду: от неё зависит, насколько трудными будут задачи.</p>
+<p>Введи имя и фамилию и выбери свою группу. Откроется твой вариант заданий.</p>
 <p>Реши задачу на компьютере, вставь свой код, впиши ответ и нажми «Проверить». Без кода ответ не примут.</p>
-<p>За верный ответ дают игрушки для ёлки. Ошибёшься три раза, и откроется разбор.</p>
-<p>Открыты все задачи, решай в любом порядке. За первые семь наряжаешь ёлку, потом приходит Дед Мороз.</p>
-<p>Мало семи? Ниже лежит добавка, ещё 14 задач. За каждую под ёлку прикатится мандарин.</p>
+<p id="helpScoring">За самостоятельные решения получаешь украшения. После ошибки можно попробовать снова или открыть решение. За задачу с открытым решением будет 0 баллов.</p>
+<p>Решай в любом порядке. Когда закончишь все задания, к тебе придёт Дед Мороз.</p>
+<p>Преподаватель может объявить финал раньше. Закончи текущее задание, посмотри поздравление и возвращайся к остальным задачам, когда захочешь.</p>
 <p>В календаре открывай любую дверь: там предсказание, лайфхак и короткий вопрос.</p>
 <p>Ёлка сохраняется в этом браузере, поэтому заходи с одного и того же компьютера.</p>
 <button class="primary" id="ok">Понятно</button></dialog>

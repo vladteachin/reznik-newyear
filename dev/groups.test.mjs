@@ -9,7 +9,7 @@ test('локальный сервер открывает игру и скрыв�
   assert.equal((await request(path)).status,404,path)
 })
 test('пустая группа, другой формат и номера вне диапазона отклоняются до записи',async()=>{
- for(const group of [undefined,'','0','7','11','2.1','класс 1','Адаптация',{},['1']])
+ for(const group of [undefined,'','0','7','11','2.1','класс 1','Адаптация 2',{},['1']])
   assert.deepEqual(await post('hello',{name:'Искра',group}),{error:'need_group'})
  assert.deepEqual(await post('hello',{name:'<test>',group:'1'}),{error:'invalid'})
  const rows=await (await admin('/api/admin?data=1')).json()
@@ -46,13 +46,12 @@ test('повторный вход и разделение результатов
  assert.deepEqual((await post('hello',{name,group:'6'})).solved,[])
  assert.notEqual((await post('hello',{name,group:'1'},randomUUID())).sid,a.sid)
 })
-test('если сверка включена, группа должна совпасть, при сбое вход не разрешается',async()=>{
+test('в локальной демонстрации поляны доступ ограничен вымышленным списком',async()=>{
  const {default:game}=await import('../api/game.js')
  const {demoGroups}=await import('./demo-groups.mjs')
- const oldKey=process.env.NY_SERVER_KEY,oldVerify=process.env.NY_VERIFY_GROUPS
+ const oldKey=process.env.NY_SERVER_KEY
  try{
   process.env.NY_SERVER_KEY=randomUUID()
-  process.env.NY_VERIFY_GROUPS='1'
   globalThis.nyGroups=demoGroups
   let writes=0
   globalThis.nyRpc=async()=>{writes++;return {solved:[]}}
@@ -80,6 +79,5 @@ test('если сверка включена, группа должна совп
  }finally{
   delete globalThis.nyGroups;delete globalThis.nyRpc
   if(oldKey===undefined)delete process.env.NY_SERVER_KEY;else process.env.NY_SERVER_KEY=oldKey
-  if(oldVerify===undefined)delete process.env.NY_VERIFY_GROUPS;else process.env.NY_VERIFY_GROUPS=oldVerify
  }
 })

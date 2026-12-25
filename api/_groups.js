@@ -1,29 +1,14 @@
 'use strict';
-// Внешний запрос может уйти только из рабочего проекта и только по этому адресу.
-const url = 'https://reznikeducation.ru/analytics/api/data?game=newyear';
-async function query(payload) {
-  if (globalThis.nyGroups && !process.env.VERCEL) return globalThis.nyGroups(payload);
-  if (process.env.VERCEL_ENV !== 'production') throw Error('environment');
-  const {getVercelOidcToken} = require('@vercel/oidc');
-  const signal = AbortSignal.timeout(9500);
-  const token = await getVercelOidcToken({audience:url, signal}).catch(()=>{throw Error('identity')});
-  const response = await fetch(url, {
-    method:'POST', redirect:'error', signal, cache:'no-store',
-    headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-    body:JSON.stringify(payload)
-  });
-  if (!response.ok) throw Error('analytics '+response.status);
-  return response.json();
+// Номер варианта относится к уроку. Он не обозначает сложность тренировки.
+const variants = new Map([
+  ['1',1], ['2',2], ['3',3], ['4',2], ['5',2], ['6',2], ['Адаптация',4]
+]);
+function normalize(value) {
+  if (typeof value !== 'string' || value.length > 20) return '';
+  const label = value.trim();
+  if (/^адаптация$/iu.test(label)) return 'Адаптация';
+  return /^(?:(?:группа|гр\.?)\s*)?[№#]?\s*0?([1-6])$/iu.exec(label)?.[1] || '';
 }
-
-let statusCache, pending;
-async function status() {
-  if (statusCache?.until > Date.now()) return statusCache.data;
-  if (!pending) pending = query({action:'status'}).then(data=>{
-    if (!data?.groups || !Object.keys(data.groups).length || !(data.total>0)) throw Error('empty');
-    statusCache = {data, until:Date.now()+30000};
-    return data;
-  }).finally(()=>{pending=null});
-  return pending;
-}
-module.exports = {status, find:(name,hint)=>query({action:'find',name,hint})};
+// Вымышленные ученики доступны только в локальной демонстрации поляны.
+const demo = () => !process.env.VERCEL && typeof globalThis.nyGroups === 'function';
+module.exports = {normalize,variant:group=>variants.get(group),demo};

@@ -59,7 +59,7 @@ const winter = (() => {
    scale=Math.min(w*(mobile ? .95 : .578)/(hasSnow?2440:2010),(bottom-top)*.755/1380)
    const center=w*(mobile ? .5 : .695)+(hasSnow?(look.snowAt===0?-49:49):330)*scale
    x0=center-586*scale;y0=bottom-1295*scale
-   local(x0,y0,()=>{draw(level,look,moving);harvest()},scale)
+   local(x0,y0,()=>{draw(level,look,moving,look&&state?.decor===look?availableToys():undefined);harvest()},scale)
    finale.layout(w,h,look,scale,center,bottom,top)
    return
   }
@@ -77,7 +77,7 @@ const winter = (() => {
    box(0,0,w,h,'#071730')
    if(images.village)c.drawImage(images.village,bx,0,bw,h)
   }
-  local(x0,y0,()=>{draw(level,look,moving);harvest()},scale)
+  local(x0,y0,()=>{draw(level,look,moving,look&&state?.decor===look?availableToys():undefined);harvest()},scale)
   moving=null
   if(editing&&updateTargets)studio.targets()
  }
@@ -156,9 +156,9 @@ const winter = (() => {
    loadImage('extras').then(()=>{paint();restart()})
   }
   const wasEnding=ending
-  ending=active&&!open&&n===7&&document.body.classList.contains('celebrating')
+  ending=active&&!open&&document.body.classList.contains('celebrating')
   if(wasEnding&&!ending)finale.clear()
-  if(active&&n>=6&&!open&&!frostLoad){
+  if(active&&(ending||n>=6)&&!open&&!frostLoad){
    frostLoad=loadImage('frost').then(()=>{
     if(ending&&start===null&&elapsed===0)start=performance.now()
     if(ending)restart()

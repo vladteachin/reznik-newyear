@@ -1,14 +1,22 @@
 // Прогресс хранится в этом браузере. Если память недоступна, игра работает до закрытия вкладки.
 // Режим проверки для преподавателя: /?teacher после входа в /admin. В базу он ничего не пишет.
-const teacher={keys:null,misses:{},
+const teacher={keys:null,misses:{},opened:new Set(),
  reply(a,{task,answer}){
   const norm=v=>String(v).toLowerCase().replace(/[,;]/g,' ').replace(/[ухн]/g,c=>({у:'y',х:'x',н:'h'})[c]).trim().replace(/\s+/g,' ')
   if(a==='hello')return {solved:[]}
+  if(a==='startFinale')return {start:true}
   if(a==='solution')return this.keys[task].solution
+  if(a==='reveal'){
+   const solution=this.keys[task].solution
+   if(!solution?.length||!this.misses[task])throw Error('unavailable')
+   this.opened.add(task)
+   return {solution,solved:false,revealed:true}
+  }
   if(a!=='check')return {}
+  if(this.opened.has(task))return {ok:false,revealed:true}
   const ok=norm(answer)===norm(this.keys[task].answer)
   if(!ok)this.misses[task]=(this.misses[task]||0)+1
-  return {ok,misses:this.misses[task]||0}
+  return {ok,misses:this.misses[task]||0,canReveal:!!this.keys[task].solution?.length}
  }}
 const store=(()=>{
  const spare=new Map()
@@ -22,18 +30,26 @@ function parse(name,fallback){
  try{return JSON.parse(store.get(name))??fallback}catch{return fallback}
 }
 const key=id=>'reznik.ny27.v3.'+id
-// solved: семь задач для ёлки. more: остальные задачи уровня.
-const fresh=()=>({tries:Array(7).fill(0),solved:Array(7).fill(false),more:Array(14).fill(false),current:0,last:0,active:false})
-function read(id){
- const s=parse(key(id),null)
- const valid=s&&Array.isArray(s.tries)&&s.tries.length===7&&Array.isArray(s.solved)&&s.solved.length===7&&s.current>=0&&s.current<21
- if(valid&&s.more?.length!==14)s.more=Array(14).fill(false)
- return valid?s:fresh()
-}
-const levelOf=name=>levels.find(l=>l.key===name)||levels[0]
+// Архивный пример доступен только в режиме преподавателя.
+// У каждого комплекта урока свой ключ, длина и список задач из банка.
+const lessonFor=variant=>Number.isInteger(variant)?levels.find(l=>l.variant===variant&&l.set.length):undefined
+const levelOf=name=>levels.find(l=>l.key===name)||(teacher.keys&&name===demoSet.key?demoSet:null)
 function makePlayer(profile,level){
- const {key:k,set}=levelOf(level)
- return {...profile,test:!!teacher.keys,id:(teacher.keys?'~test':profile.sid)+'.'+k,level:k,set}
+ const {key:k,set,variant}=levelOf(level)
+ return {...profile,test:!!teacher.keys,id:(teacher.keys?'~test':profile.sid)+'.'+k,
+  level:k,set,lesson:!!variant,required:variant?set.length:7}
+}
+const fresh=(required=7,extra=14)=>({tries:Array(required).fill(0),solved:Array(required).fill(false),
+ more:Array(extra).fill(false),reviewed:[],help:[],current:0,last:0,active:false})
+function read(p){
+ const s=parse(key(p.id),null),n=p.required,extra=p.set.length-n
+ const valid=s&&Array.isArray(s.tries)&&s.tries.length===n&&Array.isArray(s.solved)&&s.solved.length===n&&
+   Number.isInteger(s.current)&&s.current>=0&&s.current<p.set.length
+ if(!valid)return fresh(n,extra)
+ if(!Array.isArray(s.more)||s.more.length!==extra)s.more=Array(extra).fill(false)
+ if(!Array.isArray(s.reviewed))s.reviewed=[]
+ if(!Array.isArray(s.help))s.help=[]
+ return s
 }
 const validName=name=>typeof name==='string'&&name.length<=80&&/^\p{L}[\p{L}'’ʼ‐‑–—-]{1,29}( \p{L}[\p{L}'’ʼ‐‑–—-]{0,29}){0,3}$/u.test(name)
 function deviceId(){
@@ -42,17 +58,48 @@ function deviceId(){
  if(!value){value=crypto.randomUUID();store.set(key,value)}
  return value
 }
-async function api(a,sid,data={}){
+async function api(a,sid,data={},keepalive=false){
  if(teacher.keys)return teacher.reply(a,data)
- const r=await fetch('/api/game',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a,sid,...data}),signal:AbortSignal.timeout(a==='hello'?20000:12000)})
+ const r=await fetch('/api/game',{method:'POST',keepalive,headers:{'Content-Type':'application/json'},body:JSON.stringify({a,sid,...data}),signal:AbortSignal.timeout(a==='hello'?20000:12000)})
  const out=await r.json()
  if(!r.ok)throw Error(out.error||'offline')
  return out
 }
-const score=s=>s.solved.filter(Boolean).length
-const isDone=(s,i)=>i<7?s.solved[i]:s.more[i-7]
-const markDone=(s,i)=>{if(i<7)s.solved[i]=true;else s.more[i-7]=true}
-// Первая нерешённая: сначала задачи для ёлки, потом добавка. Нет таких — вернёт -1.
-const nextTask=s=>[...s.solved,...s.more].indexOf(false)
-// В режиме проверки все украшения открыты сразу.
-const rank=()=>teacher.keys?7:score(state)
+// Награды зависят только от самостоятельных решений. Финал учитывает и разборы.
+const independent=s=>s.solved.filter(Boolean).length
+const isDone=(s,i)=>i<s.solved.length?s.solved[i]:s.more[i-s.solved.length]
+const isReviewed=(s,i)=>!!s.reviewed?.[i]
+const completed=s=>s.solved.every((ok,i)=>ok||isReviewed(s,i))
+const nextTask=s=>[...s.solved,...s.more].findIndex((ok,i)=>!ok&&!isReviewed(s,i))
+function markDone(s,i,value=true){
+ if(i<s.solved.length)s.solved[i]=value
+ else s.more[i-s.solved.length]=value
+ if(value)s.reviewed[i]=false
+}
+function markReviewed(s,i){
+ markDone(s,i,false)
+ s.reviewed[i]=true
+}
+function reconcile(s,p,solved){
+ p.set.forEach((task,i)=>{
+  if(p.reviews){
+   markDone(s,i,solved.includes(task))
+   s.reviewed[i]=!isDone(s,i)&&p.revealed.includes(task)
+   s.help[i]=p.missed.includes(task)
+  }else if(solved.includes(task))markDone(s,i)
+ })
+ return s
+}
+// Рисунок ёлки использует семь этапов независимо от длины учебного варианта.
+function score(s){
+ const n=independent(s)
+ return n?Math.max(1,Math.floor(7*n/s.solved.length)):0
+}
+function toyCount(s,lesson){
+ if(!lesson)return decor.amount(score(s))
+ const solved=independent(s),total=s.solved.length
+ if(!solved)return 0
+ return solved===total?14:Math.min(13,Math.max(1,Math.round(14*solved/total)))
+}
+const rank=()=>teacher.keys&&!player?.simulate?7:score(state)
+const availableToys=()=>teacher.keys&&!player?.simulate?14:toyCount(state,player?.lesson)

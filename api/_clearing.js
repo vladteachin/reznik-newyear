@@ -4,7 +4,8 @@ const rpc = require('./_rpc.js');
 
 // Допуск выдаётся только после успешной сверки. Вкладка хранит его в памяти.
 // Новый вход с другого устройства или в другую группу даёт другой sid.
-const enabled = () => process.env.NY_VERIFY_GROUPS === '1' && process.env.NY_CLEARING_ENABLED === '1';
+const groups = require('./_groups.js');
+const enabled = () => groups.demo() && process.env.NY_CLEARING_ENABLED === '1';
 const signature = (sid, group, until) => createHmac('sha256', process.env.NY_SERVER_KEY)
   .update(['ny-clearing-v1', sid, group, until].join('\0')).digest('base64url');
 

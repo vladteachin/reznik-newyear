@@ -81,6 +81,15 @@ module.exports = async function admin(req,res) {
         (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site']!=='same-origin'))
       return page(403,'Запрос отклонён.');
     const form=await readForm(req);
+    if (form?.action==='finales') {
+      res.setHeader('Content-Type','application/json; charset=utf-8');
+      if(!sessionExpiry(req.headers.cookie || '',key)) return page(401,'{"error":"login"}');
+      if(form.confirm!=='yes'||req.headers['x-hnc-action']!=='finales') return page(400,'{"error":"confirm"}');
+      try {
+        const result=await rpc('ny_show_finales',{});
+        return res.end(JSON.stringify({scheduled:result.scheduled}));
+      }catch{ return page(503,'{"error":"unavailable"}'); }
+    }
     if (form?.action==='logout') return redirect('',0);
     if (!form || typeof form.password!=='string' || !form.password || form.password.length>256)
       return page(400,loginPage('Введите пароль.'));
@@ -191,6 +200,18 @@ const dashboard = String.raw`<!doctype html>
 body{background:radial-gradient(ellipse at 80% 0%,#12365d,transparent 65%),#071730}
 main{width:94%;max-width:1500px;margin:3vh auto;display:block;padding:0}
 h1{font-size:clamp(34px,4vw,56px);margin:0 0 6px}h2{font-size:22px;margin:34px 0 10px}
+.final-tools,.final-buttons{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.final-control{display:grid;justify-items:end;gap:6px;max-width:100%}
+#showFinales{display:inline-flex;align-items:center;gap:8px;color:var(--gold);border-color:#ffda8b80;background:#ffda8b0d;font-weight:600}
+#showFinales:disabled{opacity:.68;cursor:default}
+#showFinales:enabled:hover{background:#ffda8b20}
+#finalStatus{color:var(--muted);font-size:13px;white-space:pre-wrap}
+#finalPrompt{max-width:min(500px,92vw)}
+#finalPrompt h2{margin-top:0;font:400 33px/1.1 Georgia,serif}
+#finalCount{color:var(--gold)}
+.final-buttons{margin-top:24px}
+#confirmFinal{width:auto;padding:8px 18px;min-height:44px}
+@media(max-width:820px){.final-control{justify-items:start}#finalPrompt{padding:20px}}
 #total{color:var(--gold);min-height:1.5em}#total.lost{color:#ffbaa8}
 #filters{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}
 #filters>*{height:46px;width:auto;flex:1;min-width:150px}#filters select{background:#112948}
@@ -201,6 +222,10 @@ th,td{padding:12px 10px;border-bottom:1px solid #ffffff17}
 th{background:#102847;font-weight:530;font-size:14px;color:#cde2fb}
 td:first-child,th:first-child{text-align:left;padding-left:20px;position:sticky;left:0;background:#0c2342}
 td button,td i{display:inline-grid;font-style:normal;min-width:34px;height:34px;padding:0 7px;border-radius:9px;place-items:center;background:#162f50;color:#abc1dd}
+td button.reviewed{background:#453862;color:#efe4ff}
+#pendingNames{margin-top:12px;color:#cde2fb}
+#pendingNames summary{cursor:pointer;width:fit-content}
+#pendingNames p{margin:8px 0;overflow-wrap:anywhere}
 td button.ok{background:#105449;color:#bbffe6}td button.err{background:#612f40;color:#ffbaa8}
 .now{outline:2px solid #ffcf79;outline-offset:2px}.on{color:#74f1b1}small{display:block;color:var(--muted)}
 #feed{list-style:none;padding:0;margin:0;display:grid;gap:6px}
@@ -208,14 +233,28 @@ td button.ok{background:#105449;color:#bbffe6}td button.err{background:#612f40;c
 #feed .ok{color:#74f1b1}#feed .err{color:#ffbaa8}#feed time{color:var(--muted)}
 dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border-radius:12px;padding:14px;overflow:auto;max-height:46vh;font:14px/1.5 ui-monospace,Menlo,monospace;white-space:pre;tab-size:4}
 #shut{position:absolute;right:18px;top:18px}
-</style><link rel="stylesheet" href="/clearing.css?v=40"></head>
-<body><header><a href="/" class="brand">REZNIK <b>EDUCATION</b></a><nav>GROVE_ACTION<a href="/?teacher">Проверить игру</a><form method="post" action="/admin"><button name="action" value="logout" class="secondary">Выйти</button></form></nav></header>
-<main><h1>Кто что решает</h1><div id="total" role="status">Загружаю…</div>
-<div id="filters"><input id="query" type="search" placeholder="Фамилия или имя" aria-label="Поиск"><select id="group" aria-label="Группа"></select><select id="level" aria-label="Уровень"></select><button class="primary" id="csv">Скачать CSV</button></div>
+</style><link rel="stylesheet" href="/clearing.css?v=42"></head>
+<body><header><a href="/" class="brand">REZNIK <b>EDUCATION</b></a><nav>GROVE_ACTION<a id="testLink" href="/?teacher">Проверить игру</a><form method="post" action="/admin"><button name="action" value="logout" class="secondary">Выйти</button></form></nav></header>
+<main><div class="final-tools">
+ <div><h1>Кто что решает</h1><div id="total" role="status">Загружаю…</div></div>
+ <div class="final-control">
+  <button type="button" class="secondary" disabled id="showFinales" aria-describedby="finalStatus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3c0 6-2 8-8 9 6 1 8 3 8 9 1-6 3-8 8-9-5-1-7-3-8-9ZM19 2v6m-3-3h6m-2 12v4m-2-2h4"/></svg> Показать финалы</button>
+  <div id="finalStatus" role="status">Проверяю доступность…</div>
+ </div>
+</div>
+<dialog id="finalPrompt" aria-labelledby="finalTitle">
+ <h2 id="finalTitle">Показать финалы?</h2>
+ <p id="finalCount"></p>
+ <p>Дед Мороз появится у каждого после решения текущей задачи или просмотра готового кода. Ошибка не прервёт работу. Остальные задания можно дорешать позже.</p>
+ <p>Команда действует на все группы, даже если в таблице выбран фильтр.</p>
+ <div class="final-buttons"><button id="cancelFinal" class="secondary" autofocus>Отмена</button><button id="confirmFinal" class="primary">Показать финалы</button></div>
+</dialog>
+<div id="filters"><input id="query" type="search" placeholder="Фамилия или имя" aria-label="Поиск"><select id="group" aria-label="Группа"></select><select id="level" aria-label="Вариант"></select><button class="primary" id="csv">Скачать CSV</button></div>
+<details id="pendingNames" hidden><summary></summary><p></p></details>
 <div id="tables"></div><h2>Последние ответы</h2><ul id="feed"></ul></main>
 <dialog id="work"><button id="shut" class="round" aria-label="Закрыть">×</button><div id="tries"></div></dialog>
-<script src="/decor.js?v=40"></script><script src="/tree-painter.js?v=40"></script><script src="/clearing.js?v=40"></script>
-<script src="/tasks.js"></script><script nonce="NONCE_VALUE">
+<script src="/decor.js?v=42"></script><script src="/tree-painter.js?v=42"></script><script src="/clearing.js?v=42"></script>
+<script src="/tasks.js?v=42"></script><script nonce="NONCE_VALUE">
 const expires=EXPIRES_MS,$=q=>document.querySelector(q)
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 function endSession(){document.body.hidden=true;location.replace('/admin')}
@@ -225,7 +264,7 @@ addEventListener('pageshow',e=>{if(e.persisted)endSession()})
 addEventListener('storage',e=>{if(e.key==='hnc-logout')endSession()})
 $('header form').addEventListener('submit',()=>{try{localStorage.setItem('hnc-logout',String(Date.now()))}catch{}})
 let data=null
-$('#level').innerHTML='<option value="">Все уровни</option>'+levels.map(l=>'<option value="'+l.key+'">'+l.title+'</option>').join('')
+$('#level').innerHTML='<option value="">Все варианты</option>'+levels.map(l=>'<option value="'+l.key+'">'+l.title+'</option>').join('')
 const online=s=>new Date(data.now)-new Date(s.seen)<60000
 const title=id=>{const t=data.tasks.find(t=>t.id===id);return t?t.title:id}
 const shown=()=>data.students.filter(s=>s.name.toLowerCase().includes($('#query').value.trim().toLowerCase())&&(!$('#group').value||s.group===$('#group').value))
@@ -233,23 +272,62 @@ const shown=()=>data.students.filter(s=>s.name.toLowerCase().includes($('#query'
 // Список групп собирается из тех, кто уже вошёл.
 function groups(){
  const box=$('#group'),old=box.value,all=[...new Set(data.students.map(s=>s.group))].sort((a,b)=>a.localeCompare(b,'ru',{numeric:true}))
- const html='<option value="">Все группы</option>'+all.map(g=>'<option value="'+esc(g)+'">Группа '+esc(g||'не указана')+'</option>').join('')
+ const html='<option value="">Все группы</option>'+all.map(g=>'<option value="'+esc(g)+'">'+(g==='Адаптация'?'Адаптация':'Группа '+esc(g||'не указана'))+'</option>').join('')
  if(box.dataset.html!==html){box.dataset.html=html;box.innerHTML=html;box.value=all.includes(old)?old:''}
 }
 const mine=(s,l)=>s.level===l.key||data.tasks.some(t=>t.level===l.key&&s.tasks[t.id])
+let sending=false,finalMessage='',upTo=0
+function drawFinalTools(){
+ const f=data?.finales
+ const btn=$('#showFinales'),status=$('#finalStatus')
+ btn.disabled=sending||!f?.active
+ if(sending){status.textContent='Отправляю…';return}
+ if(Date.now()<upTo){status.textContent=finalMessage;return}
+ status.textContent=f?('В игре без команды · '+f.active+'   /   Завершают · '+f.waiting+'   /   Начали финал · '+f.started):'Ожидает обновления базы игры'
+}
+$('#showFinales').onclick=()=>{
+ if(!data?.finales?.active||sending)return
+ $('#finalCount').textContent='Сейчас смогут получить команду · '+data.finales.active
+ $('#finalPrompt').showModal()
+}
+$('#cancelFinal').onclick=()=>$('#finalPrompt').close()
+$('#confirmFinal').onclick=async()=>{
+ if(sending)return
+ $('#finalPrompt').close()
+ sending=true
+ drawFinalTools()
+ try{
+  const r=await fetch('/api/admin',{method:'POST',headers:{'X-HNC-Action':'finales'},body:new URLSearchParams({action:'finales',confirm:'yes'})})
+  if(r.status===401)return endSession()
+  if(!r.ok)throw Error('offline')
+  const {scheduled}=await r.json()
+  finalMessage=scheduled?'Получат поздравление после задачи · '+scheduled:'Новых участников в игре пока нет'
+ }catch{finalMessage='Не удалось подтвердить отправку. Повтор не запустит финал дважды.'}
+ finally{sending=false;upTo=Date.now()+6500;drawFinalTools()}
+}
 function draw(){
  if(!data)return
+ drawFinalTools()
  groups()
  const list=shown()
+ const selected=levels.find(l=>l.key===$('#level').value)
+ $('#testLink').href=selected?'/?teacher='+selected.variant:'/?teacher'
+ $('#level').hidden=!levels.length
  $('#total').className='';$('#total').textContent='Всего '+data.students.length+', сейчас в игре '+data.students.filter(online).length
- $('#tables').innerHTML=levels.filter(l=>!$('#level').value||l.key===$('#level').value).map(l=>{
+ const waiting=list.filter(s=>!Object.keys(s.tasks).length&&(!$('#level').value||s.level===$('#level').value))
+ const pending=$('#pendingNames')
+ pending.hidden=!waiting.length
+ pending.querySelector('summary').textContent='Вошли без отправки ответа · '+waiting.length
+ pending.querySelector('p').textContent=waiting.map(s=>s.name+' ('+s.group+')').join(' · ')
+ $('#tables').innerHTML=levels.length?levels.filter(l=>!$('#level').value||l.key===$('#level').value).map(l=>{
   const tasks=data.tasks.filter(t=>t.level===l.key),rows=list.filter(s=>mine(s,l))
-  return '<h2>'+l.title+'</h2><div class="table"><table><thead><tr><th>Ученик</th><th>Группа</th>'+tasks.map(t=>'<th title="'+esc(t.title)+', ответ '+esc(t.answer)+'">№'+t.num+'</th>').join('')+'<th>Решено</th></tr></thead><tbody>'+
+  return '<h2>'+esc(l.title)+'</h2><div class="table"><table><thead><tr><th>Ученик</th><th>Группа</th>'+tasks.map(t=>'<th title="'+esc(t.title)+', ответ '+esc(t.answer)+'">№'+esc(t.num)+'</th>').join('')+'<th>Решено</th></tr></thead><tbody>'+
    (rows.map(s=>'<tr><td>'+esc(s.name)+'<small class="'+(online(s)?'on':'')+'">'+(online(s)?'в игре':'был '+new Date(s.seen).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+'</small></td><td>'+esc(s.group)+'</td>'+
     tasks.map(t=>{const r=s.tasks[t.id],now=online(s)&&s.task===t.id?' now':''
-     return '<td>'+(r?'<button data-sid="'+s.sid+'" data-task="'+esc(t.id)+'" title="Последний ответ '+esc(r.last)+'" class="'+(r.ok?'ok':'err')+now+'">'+r.tries+'</button>':'<i class="'+now+'">–</i>')+'</td>'}).join('')+
+     return '<td>'+(r?'<button data-sid="'+s.sid+'" data-task="'+esc(t.id)+'" title="'+(r.revealed?'Открыто решение, 0 баллов':'Последний ответ '+esc(r.last))+'" class="'+(r.revealed?'reviewed':r.ok?'ok':'err')+now+'">'+(r.revealed?'Разбор':r.tries)+'</button>':'<i class="'+now+'">–</i>')+'</td>'}).join('')+
     '<td>'+tasks.filter(t=>s.tasks[t.id]?.ok).length+' из '+tasks.length+'</td></tr>').join('')||'<tr><td colspan="'+(tasks.length+3)+'">Пока никого</td></tr>')+'</tbody></table></div>'
  }).join('')
+  :'<p>Комплекты для групп ещё не загружены. В режиме «Проверить игру» можно проверить механику на примерах без записи результатов.</p>'
  $('#feed').innerHTML=data.feed.filter(f=>!$('#group').value||f.group===$('#group').value).map(f=>{
   return '<li><button data-sid="'+f.sid+'" data-task="'+esc(f.task)+'"><time>'+new Date(f.at).toLocaleTimeString('ru')+'</time><b>'+esc(f.name)+'</b><span>группа '+esc(f.group)+'</span><span>'+esc(title(f.task))+'</span><span class="'+(f.ok?'ok':'err')+'">'+esc(f.answer)+(f.ok?' верно':' мимо')+'</span></button></li>'}).join('')||'<li>Ответов ещё нет</li>'
 }
@@ -273,10 +351,32 @@ async function load(){
  setTimeout(load,3000)
 }
 load();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()>=expires)endSession()})
+function resultRows(list){
+ const chosen=$('#level').value
+ const header=['Ученик','Группа','Вариант','Номер ЕГЭ','Задача','Попыток','Решено','Последний ответ','Баллы','Статус','Последний вход','Последняя активность','Сверить имя']
+ const names=new Map()
+ const tag=s=>s.group+'|'+s.name.toLowerCase().replaceAll('ё','е')
+ for(const s of data.students)names.set(tag(s),(names.get(tag(s))||0)+1)
+ const rows=[header]
+ for(const s of list){
+  const suffix=[s.entered||'',s.seen,names.get(tag(s))>1?'Да':'']
+  const tasks=data.tasks.filter(t=>(!chosen||chosen===t.level)&&s.tasks[t.id])
+  if(!tasks.length){
+   if(chosen&&s.level!==chosen)continue
+   rows.push([s.name,s.group,levels.find(l=>l.key===s.level)?.title||'','','',0,'нет','',0,'Без попыток',...suffix])
+  }
+  for(const t of tasks){
+   const r=s.tasks[t.id]
+   rows.push([s.name,s.group,levels.find(l=>l.key===t.level)?.title||t.level,t.num,t.title,r.tries,r.ok?'да':'нет',r.last,
+    r.ok?1:0,r.ok?'Самостоятельно':r.revealed?'Открыто решение':'Есть попытки',...suffix])
+  }
+ }
+ return rows
+}
 $('#csv').onclick=()=>{
  if(!data)return
  const cell=v=>{v=String(v??'');return '"'+(/^[=+@\-\t]/.test(v)?"'":'')+v.replaceAll('"','""')+'"'}
- const rows=[['Ученик','Группа','Уровень','Номер ЕГЭ','Задача','Попыток','Решено','Последний ответ'],...shown().flatMap(s=>data.tasks.filter(t=>s.tasks[t.id]).map(t=>{const r=s.tasks[t.id];return [s.name,s.group,levels.find(l=>l.key===t.level)?.title,t.num,t.title,r.tries,r.ok?'да':'нет',r.last]}))]
+ const rows=resultRows(shown())
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='новогодняя-игра.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 </script></body></html>`;

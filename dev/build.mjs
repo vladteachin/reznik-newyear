@@ -3,6 +3,7 @@ import {writeFileSync,readFileSync,existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {levels,main,extra,hints} from './levels.mjs'
 import {doors} from './doors.mjs'
+import {appendLessons} from './lesson-sets.mjs'
 const at=p=>new URL(p,import.meta.url)
 const text=JSON.parse(readFileSync(at('./tasks-text.json'),'utf8'))
 export const closed=existsSync(at('./private/answers.json'))
@@ -38,8 +39,20 @@ for(const {key,title,about,nums} of levels){
  }))
  order.push({key,title,about,set})
 }
+const lessons=JSON.parse(readFileSync(at('./lesson-sets.json'),'utf8'))
+export const lessonClosed=existsSync(at('./private/lesson-keys.json'))
+if(lessons.length){
+ const lessonKeys=lessonClosed?JSON.parse(readFileSync(at('./private/lesson-keys.json'),'utf8')):null
+ if(lessonClosed&&(!lessonKeys||typeof lessonKeys!=='object'||Array.isArray(lessonKeys)))throw Error('Нет ключей к уроку')
+ appendLessons(lessons,lessonKeys,{bank,order,rows})
+}
 const cal=doors.map(([pic,omen,trick,question,answer],i)=>[pic,omen,trick,question,make('day'+i,answer)])
+// В ученическую игру попадают только варианты по группам. Семь архивных условий оставлены для проверки преподавателем.
+const active=order.filter(l=>l.variant)
+const demoSet={key:'teacher-demo',title:'Демонстрация',variant:-1,set:order[0].set.slice(0,7)}
+const visible=new Set([...active,demoSet].flatMap(l=>l.set))
+const publicBank=Object.fromEntries(Object.entries(bank).filter(([id])=>visible.has(id)))
 if(process.argv[1]===fileURLToPath(import.meta.url)){
- writeFileSync(at('../tasks.js'),'// Собрано командой node dev/build.mjs, руками не править. Ответы и разборы лежат в базе.\n'+seal+'\nconst levels='+JSON.stringify(order,null,1)+'\nconst bank='+JSON.stringify(bank,null,1)+'\nconst doors='+JSON.stringify(cal,null,1)+'\n')
- console.log('Собрано: задач',rows.length,'· дверей',cal.length,closed?'':'· без ответов, верный ответ везде 1')
+ writeFileSync(at('../tasks.js'),'// Собрано командой node dev/build.mjs, руками не править. Ответы и разборы лежат в базе.\n'+seal+'\nconst levels='+JSON.stringify(active,null,1)+'\nconst demoSet='+JSON.stringify(demoSet,null,1)+'\nconst bank='+JSON.stringify(publicBank,null,1)+'\nconst doors='+JSON.stringify(cal,null,1)+'\nif(typeof module!=="undefined")module.exports=levels\n')
+ console.log('Для учеников: вариантов',active.length,'· задач',active.reduce((n,l)=>n+l.set.length,0),'· дверей',cal.length)
 }

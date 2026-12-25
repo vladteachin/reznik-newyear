@@ -18,7 +18,7 @@ export function localServer(verified) {
   await once(listener,'listening')
   const port=listener.address().port
   listener.close()
-  child=spawn(process.execPath,[fileURLToPath(new URL('./serve.mjs',import.meta.url)),String(port),'память'],{stdio:['ignore','pipe','inherit'],env:{...process.env,NY_VERIFY_GROUPS:verified?'1':'0',NY_CLEARING_ENABLED:'1'}})
+  child=spawn(process.execPath,[fileURLToPath(new URL('./serve.mjs',import.meta.url)),String(port),'память'],{stdio:['ignore','pipe','inherit'],env:{...process.env,NY_DEMO_GROUPS:verified?'1':'0',NY_CLEARING_ENABLED:'1'}})
   await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('server exited')})])
   url='http://127.0.0.1:'+port
   const r=await request('/admin',{method:'POST',redirect:'manual',body:new URLSearchParams({password:'test-local-only'})})
@@ -26,5 +26,5 @@ export function localServer(verified) {
   cookie=r.headers.get('set-cookie').split(';')[0]
  },{timeout:30000})
  after(()=>child?.kill())
- return {post,device,request,admin:path=>request(path,{headers:{cookie}})}
+ return {post,device,request,admin:(path,options={})=>request(path,{...options,headers:{...options.headers,cookie}})}
 }

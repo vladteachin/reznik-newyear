@@ -76,8 +76,8 @@ const decor = (() => {
   d.items=defaults.map(([kind,color,at],i)=>d.items[i]??{kind,color,at:i<earnedBefore?at:null})
   d.version=4
  }
- function fill(s){
-  const items=s.decor.items
+ function fill(s,limit=points.length){
+  const items=s.decor.items.slice(0,limit)
   const free=new Set(points.map((_,at)=>at))
   for(const item of items)if(item.at!==null)free.delete(item.at)
   items.forEach((item,i)=>{

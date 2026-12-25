@@ -1,6 +1,7 @@
 'use strict';
 const rpc = require('./_rpc.js');
 const groups = require('./_groups.js');
+const lessons = require('../tasks.js');
 const clearing = require('./_clearing.js');
 const {createHmac} = require('node:crypto');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -8,6 +9,7 @@ const text = (v, n) => String(v ?? '').slice(0, n);
 const actions = {
   ping: b => ['ny_ping', {p_level: text(b.level, 20), p_task: text(b.task, 40)}],
   check: b => ['ny_check', {p_task: text(b.task, 40), p_answer: text(b.answer, 200), p_code: text(b.code, 20000)}],
+  startFinale: b => ['ny_start_finale', {p_task: text(b.task, 40)}],
   solution: b => ['ny_solution', {p_task: text(b.task, 40)}],
 };
 // Несколько учеников могут работать за одним компьютером в школе.
@@ -33,23 +35,27 @@ function tooMany(req) {
   return ++current.count > 120; // У всего класса может быть один внешний IP.
 }
 
-function groupNumber(value) {
-  if (typeof value !== 'string' || value.length > 20) return '';
-  return /^(?:(?:группа|гр\.?)\s*)?[№#]?\s*0?([1-6])$/iu.exec(value.trim())?.[1] || '';
-}
-// План распределения. Выбор самих заданий пока остаётся прежним.
-const variantByGroup = {1:1, 2:2, 3:3, 4:2, 5:2, 6:2};
 async function login(req, b, send) {
   if (tooMany(req)) return send(429, {error:'slow'});
   const input = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g,' ').replace(/[‐‑–—]/g,'-').replace(/[’ʼ]/g,"'") : '';
   if (input.length > 80 || !/^\p{L}[\p{L}'-]{1,29}( \p{L}[\p{L}'-]{0,29}){0,3}$/u.test(input))
     return send(400, {error:'invalid'});
-  const group = groupNumber(b.group);
+  const group = groups.normalize(b.group);
   if (!group) return send(400,{error:'need_group'});
+  const variant = groups.variant(group);
+  if (!globalThis.nyRpc) {
+    if (!input.includes(' ')) return send(400,{error:'invalid'});
+    const lesson=lessons.find(l=>l.variant===variant && l.set.length);
+    if (!lesson) return send(409,{error:'pending'});
+    try {
+      if (await rpc('ny_lesson_ready',{p_level:lesson.key,p_tasks:lesson.set}) !== true)
+        return send(409,{error:'pending'});
+    } catch { return send(503,{error:'offline'}); }
+  }
   try {
     let name = input, verified = false;
-    if (process.env.NY_VERIFY_GROUPS === '1') {
-      const match = await groups.find(input,group);
+    if (groups.demo()) {
+      const match = await globalThis.nyGroups({action:'find',name:input,hint:group});
       if (['need_name','ambiguous','missing','invalid'].includes(match.error)) return send(400,{error:match.error});
       if (!match.name || match.group !== group) return send(400,{error:'missing'});
       name = match.name;
@@ -58,11 +64,12 @@ async function login(req, b, send) {
     const single = !name.includes(' ');
     const sid = studentId(b.sid, name+'#'+group);
     // В действующей базе два обязательных слова. Прочерк означает отсутствие фамилии.
-    const {solved} = await rpc('ny_hello',{p_sid:sid,p_name:single ? name+' —' : name,p_group:group});
+    const {solved,missed,revealed} = await rpc('ny_hello',{p_sid:sid,p_name:single ? name+' —' : name,p_group:group});
     if (!Array.isArray(solved)) throw Error();
     const [first,last] = name.split(' ');
     const privateFirst = !single && !input.includes(' ');
-    return send(200,{sid,solved,group,pass:verified ? clearing.issue(sid,group) : undefined,variant:variantByGroup[group],name:privateFirst ? last : name,
+    const reviews = Array.isArray(revealed) && Array.isArray(missed) ? {revealed,missed} : {};
+    return send(200,{sid,solved,...reviews,group,pass:verified ? clearing.issue(sid,group) : undefined,variant,name:privateFirst ? last : name,
       first:privateFirst && solved.length<7 ? '' : first});
   } catch { return send(503,{error:'offline'}); }
 }
@@ -79,16 +86,28 @@ module.exports = async function game(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   if (req.method === 'GET' && new URL(req.url,'http://x').searchParams.has('ready')) {
-    try { await groups.status(); return send(200,{ready:true}); }
-    catch (e) {
-      const stage = /^(identity|environment|analytics \d{3}|empty)$/.test(e.message) ? e.message : 'offline';
-      return send(503,{ready:false,stage});
-    }
+    const ready = await rpc.ready();
+    return send(ready ? 200 : 503,{ready});
   }
   if (req.method !== 'POST') return send(405, {error: 'method'});
   let b;
   try { b = await body(req); } catch { return send(400, {error: 'body'}); }
   if (b?.a === 'hello' && typeof b.sid === 'string' && uuid.test(b.sid)) return login(req,b,send);
+  // Старая вкладка не должна засчитывать архивные задания за новый урок.
+  if (!globalThis.nyRpc && (b?.a === 'reveal' || Object.hasOwn(actions, b?.a)) &&
+      !(b.a === 'ping' && b.task === '' && b.level === '') &&
+      !lessons.some(l => l.set.includes(b.task) && (b.a !== 'ping' || b.level === l.key)))
+    return send(409,{error:'pending'});
+  if (b?.a === 'reveal') {
+    if (b.confirm !== true || typeof b.sid !== 'string' || !uuid.test(b.sid) ||
+        typeof b.task !== 'string' || !b.task || b.task.length>40)
+      return send(400,{error:'request'});
+    try {
+      const result = await rpc('ny_reveal',{p_sid:b.sid,p_task:b.task});
+      if (!result?.solution?.length) return send(409,{error:'unavailable'});
+      return send(200,result);
+    } catch { return send(503,{error:'offline'}); }
+  }
   if (b?.a === 'tree' || b?.a === 'clearing') {
     if (typeof b.sid !== 'string' || !uuid.test(b.sid)) return send(400,{error:'request'});
     try { return await clearing.student(b,send); }

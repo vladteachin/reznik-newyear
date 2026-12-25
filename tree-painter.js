@@ -1,7 +1,7 @@
 // Для личной сцены и общей поляны используем одни и те же картинки,
 // расположение украшений, цвета, тени и размеры. Анимации остаются в winter.js.
 function createTreePainter(c,images,swing,onLamp){
- let level,look,moving
+ let level,look,moving,allowance
  // Ограничивающие прямоугольники внутри общего атласа.
  const sprites={
   red:[101,50,268,355],teal:[493,50,273,356],gold:[881,50,277,357],
@@ -132,7 +132,7 @@ function createTreePainter(c,images,swing,onLamp){
  }
  function decoratedTree(){
   if(level>=1&&look.lights)for(const curve of strings[look.pattern])garland(...curve)
-  const placed=look.items.slice(0,decor.amount(level)).filter(item=>item.at!==null)
+  const placed=look.items.slice(0,allowance).filter(item=>item.at!==null)
   placed.forEach(item=>{
    const [x,y]=decor.points[item.at]
    const {src,filter}=decor.art(item)
@@ -181,7 +181,8 @@ function createTreePainter(c,images,swing,onLamp){
   }
  }
  return {icon,dot,glow,local,box,sprites,extras,
-  draw(n,design,selected=null){
+  draw(n,design,selected=null,limit=decor.amount(n)){
+   allowance=limit
    level=n;look=design;moving=selected
    tree()
   }}

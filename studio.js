@@ -6,7 +6,8 @@ const studio=(()=>{
  const topper=['Золотая звезда','Рубиновая звезда','Ледяная звезда','Снежинка']
  let tab=0,index=0,drag=null,feedback='',backScroll=0,preview=false
  const d=()=>state.decor
- const count=()=>decor.amount(rank())
+ const count=()=>availableToys()
+ const target=i=>unlock[i]===1?1:Math.ceil(unlock[i]*state.solved.length/7)
  const current=()=>d().items[index]
  const label=()=>count()?d().items.slice(0,count()).filter(item=>item.at===null).length:0
  function button(action,value,content,name,selected=false,attrs=''){
@@ -55,8 +56,8 @@ const studio=(()=>{
   const imgs=['<span class="beads" aria-hidden="true">✦✦✦</span>',picture(current()),icon(decor.snowTypes[d().snowType]),giftIcon(1),icon(decor.stars[d().star])]
   return group(sections.map((title,i)=>{
    const locked=rank()<unlock[i]
-   const badge=locked?'<small>'+lock+' '+unlock[i]+'</small>':''
-   return button('tab',i,imgs[i]+'<span>'+title+'</span>'+badge,title+(locked?' · откроется за задачи: '+unlock[i]:''),i===tab,locked?'class="waiting"':'')
+   const badge=locked?'<small>'+lock+' '+target(i)+'</small>':''
+   return button('tab',i,imgs[i]+'<span>'+title+'</span>'+badge,title+(locked?' · нужно решить '+target(i):''),i===tab,locked?'class="waiting"':'')
   }).join(''),'categories')
  }
  function toyPanel(){
@@ -84,7 +85,7 @@ const studio=(()=>{
  }
  function content(){
   if(rank()<unlock[tab]){
-   const hints=['Гирлянда зажжётся после первой задачи.','Первые игрушки дадут за первую задачу.','Снеговик придёт после пятой задачи.','Подарки привезут после шестой задачи.','Верхушку зажжёт последняя, седьмая задача.']
+   const hints=['Гирлянда зажжётся после первой самостоятельной задачи.','Первые игрушки получишь за первую самостоятельную задачу.','Чтобы появился снеговик, реши самостоятельно '+target(2)+' из '+state.solved.length+'.','Чтобы получить подарки, реши самостоятельно '+target(3)+' из '+state.solved.length+'.','Звезда появится, если решишь все основные задачи самостоятельно.']
    return '<div class="locked">'+lock+'<h3>'+sections[tab]+'</h3><p>'+hints[tab]+'</p></div>'
   }
   if(tab===0)return lightsPanel()
@@ -240,7 +241,7 @@ const studio=(()=>{
   if(rank()<unlock[tab])return
   if(action==='swap')return chooseGift(v)
   if(action==='fill'&&rank()>=6){
-   decor.fill(state)
+   decor.fill(state,count())
    chime(3)
    return save('Свободных веток не осталось.')
   }

@@ -1,7 +1,4 @@
 {
   "name": "reznik-newyear",
-  "private": true,
-  "dependencies": {
-    "@vercel/oidc": "6.0.8"
-  }
+  "private": true
 }
