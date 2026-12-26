@@ -25,7 +25,7 @@ $('#ok').onclick=$('#close').onclick=()=>rules.close()
 function persist(active=true){
  state.active=active;state.last=Date.now()
  store.set(key(player.id),JSON.stringify(state))
- if(player.pass&&state.decor)grove.sync(player,state,!active)
+ if(player.treePass&&state.decor)grove.sync(player,state,!active)
 }
 const views=[home,game]
 function view(active){
@@ -35,7 +35,10 @@ function view(active){
 }
 function leave(){
  pauseTask()
- if(player)persist(false)
+ if(player){
+  persist(false)
+  sessionStorage.removeItem('ny-grove.'+player.id)
+ }
  player=null;sessionStorage.removeItem('ny-player')
  document.body.classList.remove('celebrating');view(home);winter.show(7)
  $('#warning').textContent=''
@@ -241,7 +244,7 @@ groupField.onchange=()=>{
 groupField.onchange()
 $('#toCalendar').onclick=()=>calendar.open(()=>winter.show(7))
 function addGroveLink(selector){
- if(!player?.pass || player.test)return
+ if(!player?.treePass || player.test)return
  const button=document.createElement('button')
  button.className='link grove-link'
  button.textContent='Поляна'

@@ -24,8 +24,8 @@ function studentId(device, name) {
 }
 
 const requests = new Map();
-function tooMany(req) {
-  const ip = String(req.headers['x-real-ip'] || req.socket?.remoteAddress || 'local');
+function tooMany(req, action = 'login') {
+  const ip = action + ':' + String(req.headers['x-real-ip'] || req.socket?.remoteAddress || 'local');
   const now = Date.now();
   let current = requests.get(ip);
   if (!current || current.until <= now) {
@@ -72,7 +72,7 @@ async function login(req, b, send) {
     const [first,last] = name.split(' ');
     const privateFirst = !single && !input.includes(' ');
     const reviews = Array.isArray(revealed) && Array.isArray(missed) ? {revealed,missed} : {};
-    return send(200,{sid,solved,...reviews,group,goal:groups.goal(group),finalSeen:!!finalSeen,pass:verified ? clearing.issue(sid,group) : undefined,variant,name:privateFirst ? last : name,
+    return send(200,{sid,solved,...reviews,group,goal:groups.goal(group),finalSeen:!!finalSeen,...await clearing.access(sid,group,verified),variant,name:privateFirst ? last : name,
       first:privateFirst && solved.length<7 ? '' : first});
   } catch { return send(503,{error:'offline'}); }
 }
@@ -111,7 +111,8 @@ module.exports = async function game(req, res) {
       return send(200,result);
     } catch { return send(503,{error:'offline'}); }
   }
-  if (b?.a === 'tree' || b?.a === 'clearing') {
+  if (b?.a === 'tree' || b?.a === 'clearing' || b?.a === 'joinClearing') {
+    if (b.a === 'joinClearing' && tooMany(req,'clearing')) return send(429,{error:'slow'});
     if (typeof b.sid !== 'string' || !uuid.test(b.sid)) return send(400,{error:'request'});
     try { return await clearing.student(b,send); }
     catch { return send(503,{error:'offline'}); }
