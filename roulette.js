@@ -223,3 +223,6 @@ function draw(dt){
 }
 addEventListener('resize',size);size()
 if(!calm.matches)requestAnimationFrame(function loop(now){draw(Math.min(.05,(now-past)/1000));past=now;requestAnimationFrame(loop)})
+
+// Из задачи рулетка открывается в новой вкладке: «Назад» закрывает её, задача осталась в соседней.
+$('#back').onclick=e=>{if(window.opener){e.preventDefault();close()}}
