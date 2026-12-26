@@ -89,7 +89,7 @@ const studio=(()=>{
  function content(){
   if(lockedTab(tab)){
    const hints=['Откроется за первую решённую задачу.','Откроются за первую решённую задачу.','Нужно звёзд: '+target(2),'Нужно звёзд: '+target(3),'Нужно звёзд: '+target(4)]
-   return '<div class="locked">'+lock+'<h3>'+sections[tab]+'</h3><p>'+hints[tab]+'</p></div>'
+   return '<div class="locked">'+lock+'<h3>'+sections[tab]+'</h3><p>'+hints[tab]+'</p>'+(tab>1?'<p>У тебя сейчас: '+starText(stars(state))+'</p>':'')+'</div>'
   }
   if(tab===0)return lightsPanel()
   if(tab===1)return toyPanel()
@@ -184,8 +184,9 @@ const studio=(()=>{
  function refresh(){
   const btn=document.querySelector('#decorate')
   if(!btn)return
+  // Точка вместо числа: число игрушек ученики принимали за свои звёзды.
   const waiting=label()+Number(rank()>=5&&d().snowAt===null)
-  btn.innerHTML='Нарядить ёлку'+(waiting?'<strong aria-label="Доступно украшений '+waiting+'">'+waiting+'</strong>':'')
+  btn.innerHTML='Нарядить ёлку'+(waiting?'<i class="fresh" role="img" aria-label="Есть новые украшения"></i>':'')
   const choose=game.querySelector('#chooseTop')
   if(choose){
    choose.innerHTML=icon(decor.stars[d().star])+'Выбрать верхушку'

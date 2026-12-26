@@ -263,3 +263,5 @@
 @media(min-width:800px) and (max-height:810px){#home .extras{margin-top:12px}#home .extras #toCalendar{margin:0}.extras #toCalendar img,#toRoulette svg{width:44px;height:44px}}
 @media(min-width:800px) and (max-height:655px){#home .extras{margin-top:8px}}
 @media(prefers-reduced-motion:reduce){#toRoulette svg{transition:none}}
+
+.tree-actions #decorate .fresh{width:9px;height:9px;border-radius:50%;background:var(--gold);box-shadow:0 0 9px #ffda8b99;flex:none}
