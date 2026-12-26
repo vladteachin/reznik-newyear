@@ -566,3 +566,14 @@ test('Без кода принимаются только задания 1, 3, 4
   }
  }finally{await db.close()}
 })
+test('Кнопка праздника открывается и закрывается командой преподавателя, без входа команда не проходит',async()=>{
+ const party=(on,options={})=>({method:'POST',headers:{'X-HNC-Action':'party',...options},body:new URLSearchParams({action:'party',on})})
+ const {sid}=await hello('Зимний Праздник')
+ assert.equal((await ping(sid,'v3-1')).party,false)
+ assert.equal((await request('/api/admin',party('yes'))).status,401)
+ assert.equal((await admin('/api/admin',party('yes',{'X-HNC-Action':''}))).status,400)
+ assert.equal((await (await admin('/api/admin',party('yes'))).json()).party,true)
+ assert.equal((await ping(sid,'v3-1')).party,true);assert.equal((await data()).party,true)
+ assert.equal((await (await admin('/api/admin',party('no'))).json()).party,false)
+ assert.equal((await ping(sid,'v3-1')).party,false)
+})

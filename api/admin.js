@@ -105,6 +105,13 @@ module.exports = async function admin(req,res) {
         return res.end(JSON.stringify({scheduled:result.scheduled}));
       }catch{ return page(503,'{"error":"unavailable"}'); }
     }
+    if (form?.action==='party') {
+      res.setHeader('Content-Type','application/json; charset=utf-8');
+      if(!sessionExpiry(req.headers.cookie || '',key)) return page(401,'{"error":"login"}');
+      if(!['yes','no'].includes(form.on)||req.headers['x-hnc-action']!=='party') return page(400,'{"error":"confirm"}');
+      try { return res.end(JSON.stringify(await rpc('ny_show_party',{p_on:form.on==='yes'}))); }
+      catch { return page(503,'{"error":"unavailable"}'); }
+    }
     if (form?.action==='logout') return redirect('',0);
     if (!form || typeof form.password!=='string' || !form.password || form.password.length>256)
       return page(400,loginPage('Введите пароль.'));
@@ -221,6 +228,7 @@ h1{font-size:clamp(34px,4vw,56px);margin:0 0 6px}h2{font-size:22px;margin:34px 0
 #showFinales{display:inline-flex;align-items:center;gap:8px;color:var(--gold);border-color:#ffda8b80;background:#ffda8b0d;font-weight:600}
 .grove-action:disabled,#showFinales:disabled{opacity:.68;cursor:default}
 #showFinales:enabled:hover{background:#ffda8b20}
+#partyStatus:empty{display:none}#partyStatus{color:#74f1b1;font-size:13px}#partyToggle{width:auto;padding:10px 18px;min-height:44px}
 #finalStatus{color:var(--muted);font-size:13px;white-space:pre-wrap}
 #finalPrompt{max-width:min(500px,92vw)}
 #finalPrompt h2{margin-top:0;font:400 33px/1.1 Georgia,serif}
@@ -259,6 +267,8 @@ dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border
 <main><div class="final-tools">
  <div><h1>Аналитика</h1><div id="total" role="status">Загружаю…</div><div class="roster-status">ROSTER_LABEL</div></div>
  <div class="final-control">
+  <button type="button" class="primary" disabled id="partyToggle" aria-describedby="partyStatus">Показать кнопку Нового года</button>
+  <div id="partyStatus" role="status"></div>
   <button type="button" class="secondary" disabled id="showFinales" aria-describedby="finalStatus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3c0 6-2 8-8 9 6 1 8 3 8 9 1-6 3-8 8-9-5-1-7-3-8-9ZM19 2v6m-3-3h6m-2 12v4m-2-2h4"/></svg> Показать финалы</button>
   <div id="finalStatus" role="status">Проверяю доступность…</div>
  </div>
@@ -302,6 +312,25 @@ function groups(){
 // С первого раза 1, после ошибки 0,5, открытый разбор 0.
 const starsOf=r=>r?.ok?(r.tries>1?.5:1):0
 const mine=(s,l)=>s.level===l.key||data.tasks.some(t=>t.level===l.key&&s.tasks[t.id])
+let partyBusy=false
+function drawParty(){
+ const button=$('#partyToggle'),on=!!data?.party
+ button.disabled=!data||partyBusy
+ button.textContent=on?'Скрыть кнопку Нового года':'Показать кнопку Нового года'
+ if(!partyBusy)$('#partyStatus').textContent=on?'Кнопка видна всем ученикам':''
+}
+$('#partyToggle').onclick=async()=>{
+ const on=!data.party
+ partyBusy=true;drawParty()
+ try{
+  const r=await fetch('api/admin',{method:'POST',headers:{'X-HNC-Action':'party'},body:new URLSearchParams({action:'party',on:on?'yes':'no'})})
+  if(r.status===401)return endSession()
+  if(!r.ok)throw 0
+  data.party=(await r.json()).party
+  partyBusy=false
+ }catch{$('#partyStatus').textContent='Не получилось. Нажми ещё раз.';partyBusy=false;$('#partyToggle').disabled=false;return}
+ drawParty()
+}
 let sending=false,finalMessage='',upTo=0
 function drawFinalTools(){
  const f=data?.finales
@@ -333,7 +362,7 @@ $('#confirmFinal').onclick=async()=>{
 }
 function draw(){
  if(!data)return
- drawFinalTools()
+ drawFinalTools();drawParty()
  groups()
  const list=shown()
  const selected=levels.find(l=>l.key===$('#level').value)
