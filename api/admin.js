@@ -122,9 +122,9 @@ module.exports = async function admin(req,res) {
   if(query.has('clearing')) {
     res.setHeader('Content-Type','application/json; charset=utf-8');
     const group=query.get('group') || '';
-    if(!clearing.enabled()) return page(403,'{"error":"disabled"}');
-    if(group && !/^[1-6]$/.test(group)) return page(400,'{"error":"group"}');
-    try { return res.end(JSON.stringify(await clearing.read(group))); }
+    if(!await clearing.ready()) return page(403,'{"error":"disabled"}');
+    if(!/^[1-8]$/.test(group) || query.getAll('group').length!==1) return page(400,'{"error":"group"}');
+    try { return res.end(JSON.stringify({...await clearing.read(group),group,code:clearing.groupCode(group)})); }
     catch { return page(503,'{"error":"offline"}'); }
   }
   if(query.has('data') || query.has('code') || query.has('keys')) {
@@ -138,7 +138,7 @@ module.exports = async function admin(req,res) {
       return res.end('{"error":"offline"}');
     }
   }
-  return page(200,dashboard.replace('EXPIRES_MS',String(expiry)).replace('GROVE_ACTION',clearing.enabled() ? '<button id="openGrove" class="secondary">Общая поляна</button>' : ''));
+  return page(200,dashboard.replace('EXPIRES_MS',String(expiry)).replace('GROVE_ACTION',await clearing.ready() ? '<button id="openGrove" class="grove-action secondary">Поляны групп</button>' : '<button class="grove-action secondary" disabled title="Поляны появятся после настройки базы игры">Поляны групп</button>'));
 };
 
 
@@ -204,7 +204,7 @@ h1{font-size:clamp(34px,4vw,56px);margin:0 0 6px}h2{font-size:22px;margin:34px 0
 .final-tools,.final-buttons{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .final-control{display:grid;justify-items:end;gap:6px;max-width:100%}
 #showFinales{display:inline-flex;align-items:center;gap:8px;color:var(--gold);border-color:#ffda8b80;background:#ffda8b0d;font-weight:600}
-#showFinales:disabled{opacity:.68;cursor:default}
+.grove-action:disabled,#showFinales:disabled{opacity:.68;cursor:default}
 #showFinales:enabled:hover{background:#ffda8b20}
 #finalStatus{color:var(--muted);font-size:13px;white-space:pre-wrap}
 #finalPrompt{max-width:min(500px,92vw)}
@@ -237,7 +237,7 @@ dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border
 #peek{position:fixed;z-index:5;width:min(560px,92vw);max-height:46vh;overflow:hidden;pointer-events:none;padding:12px 14px;border-radius:14px;background:#061226;border:1px solid var(--line);box-shadow:0 12px 34px #000a}
 #peek pre{margin:8px 0 0;font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre;overflow:hidden;tab-size:4}
 #shut{position:absolute;right:18px;top:18px}
-</style><link rel="stylesheet" href="clearing.css?v=44"></head>
+</style><link rel="stylesheet" href="clearing.css?v=45"></head>
 <body><header><a href="./" class="brand">REZNIK <b>EDUCATION</b></a><nav>GROVE_ACTION<a href="./?teacher&my">Мой вариант</a><a id="testLink" href="./?teacher">Проверить игру</a><form method="post" action="admin"><button name="action" value="logout" class="secondary">Выйти</button></form></nav></header>
 <main><div class="final-tools">
  <div><h1>Аналитика</h1><div id="total" role="status">Загружаю…</div></div>
@@ -258,7 +258,7 @@ dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border
 <div id="tables"></div><h2>Последние ответы</h2><ul id="feed"></ul></main>
 <div id="peek" hidden></div>
 <dialog id="work"><button id="shut" class="round" aria-label="Закрыть">×</button><div id="tries"></div></dialog>
-<script src="decor.js?v=43"></script><script src="tree-painter.js?v=43"></script><script src="clearing.js?v=44"></script>
+<script src="decor.js?v=43"></script><script src="tree-painter.js?v=44"></script><script src="clearing.js?v=45"></script>
 <script src="tasks.js?v=50"></script><script nonce="NONCE_VALUE">
 // Вариант преподавателя (9) в таблицах учеников не нужен.
 levels.splice(0,levels.length,...levels.filter(l=>l.variant<9))

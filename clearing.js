@@ -1,7 +1,9 @@
 // В этой сцене нет ответов, кода учеников, календарных наград или снеговиков.
 const grove=(()=>{
  const assets={}, pending=new Map()
- let pictures, dialog, terrain, tip, notice, status, focusTree, picker, run
+ const refreshMs=30000
+ let pictures, dialog, terrain, tip, notice, status, focusTree, picker, run, accessForm, showCode, hint
+ let lastGroup='1', code=''
  const images=()=>pictures ||= Promise.all(['tree','toys','extras'].map(name=>new Promise((resolve,reject)=>{
   const image=new Image()
   image.onload=()=>{assets[name]=image;resolve()}
@@ -29,9 +31,9 @@ const grove=(()=>{
   try{await slot.sending}finally{slot.sending=null}
  }
  function sync(p,state,now=false){
-  if(!p.pass||p.test||!state.decor)return
-  const {id,sid,pass,level}=p, design=decor.forClearing(state.decor)
-  design.items=design.items.slice(0,toyCount(state,p.lesson))
+  if(!p.treePass||p.test||!state.decor)return
+  const {id,sid,treePass:pass,level}=p, design=decor.forClearing(state.decor)
+  design.items=design.items.slice(0,toyCount(state,p.lesson,p.goal))
   const slot=pending.get(id)||{}
   pending.set(id,slot)
   slot.next=JSON.stringify({sid,pass,level,design})
@@ -73,7 +75,7 @@ const grove=(()=>{
   // Высота свободной части окна не зависит от высоты прошлого ряда.
   const width=Math.floor(dialog.clientWidth*.934)
   const sky=dialog.querySelector('.grove-sky').offsetHeight
-  const available=Math.max(138,dialog.clientHeight-sky-Math.max(60,dialog.clientHeight*.04+30))
+  const available=Math.max(138,dialog.clientHeight-sky-Math.max(66,dialog.clientHeight*.04+34))
   const min=width<640?88:76
   let size=0,columns=1
   for(let cols=1;cols<=n;cols++){
@@ -102,7 +104,7 @@ const grove=(()=>{
   ctx.clearRect(0,0,w,h)
   const scale=w/1300
   ctx.setTransform(scale,0,0,scale,64*scale,145*scale)
-  painter.draw(tree.rank,tree.design)
+  painter.draw(tree.rank,tree.design,null,tree.design.items.length)
   canvas.width=w;canvas.height=h
   canvas.getContext('2d').drawImage(work,0,0)
  }
@@ -121,7 +123,8 @@ const grove=(()=>{
   })
   if(focusTree&&!focusTree.isConnected)hideTip()
   notice.hidden=!!trees.length
-  notice.textContent='Здесь появятся ёлки учеников, когда они начнут решать задачи.'
+  notice.textContent='На этой поляне пока тихо. Ёлки появятся, когда ученики группы войдут в игру.'
+  hint.hidden=!trees.length
   if(resized||!terrain.style.width)layout()
   if(changed.length){
    for(const [b,tree] of changed)paint(b.firstChild,tree)
@@ -135,21 +138,29 @@ const grove=(()=>{
   dialog.setAttribute('aria-labelledby','grove-title')
   dialog.innerHTML='<div class="grove-sky"><div class="grove-bar">'+
    '<div class="grove-state" role="status"></div><button class="grove-close" autofocus>Вернуться <span aria-hidden="true">×</span></button></div>'+
-   '<h2 id="grove-title">Наша <em>поляна</em></h2><div class="grove-controls">'+
-   '<select aria-label="Какие группы показать"><option value="">Все группы</option>'+
-   [1,2,3,4,5,6].map(n=>'<option value="'+n+'">Группа '+n+'</option>').join('')+
-   '</select><span class="grove-group"></span><p>Наведи курсор или нажми на ёлку</p></div></div>'+
-   '<div class="grove-ground"><p class="grove-notice"></p><div class="grove-trees"></div></div>'+
+   '<h2 id="grove-title">Поляна <em></em></h2><div class="grove-controls" hidden>'+
+   '<div class="grove-groups" role="group" aria-label="Выбор группы"></div>'+
+   '<button class="grove-code" type="button" aria-expanded="false" hidden>Показать код</button></div>'+
+   '<p class="grove-hint" hidden>Наведи курсор или нажми на ёлку</p></div>'+
+   '<div class="grove-ground"><p class="grove-notice" hidden></p>'+
+   '<form class="grove-access" hidden><label for="grove-key">Код группы</label>'+
+   '<p>Попроси у преподавателя восемь цифр. Код нужен только для просмотра ёлок одногруппников.</p>'+
+   '<input id="grove-key" inputmode="numeric" autocomplete="off" placeholder="0000 0000" maxlength="9" required>'+
+   '<div class="grove-error" role="alert"></div><button type="submit">Войти на поляну</button></form>'+
+   '<div class="grove-trees"></div></div>'+
    '<div class="grove-tip" hidden aria-hidden="true"><b></b><span></span></div>'
   document.body.append(dialog)
   const get=selector=>dialog.querySelector(selector)
   status=get('.grove-state');terrain=get('.grove-trees');notice=get('.grove-notice')
-  picker=get('select');tip=get('.grove-tip')
+  picker=get('.grove-groups');tip=get('.grove-tip');hint=get('.grove-hint')
+  showCode=get('.grove-code');accessForm=get('.grove-access')
+  showCode.onclick=()=>displayCode(showCode.getAttribute('aria-expanded')!=='true')
   get('.grove-close').onclick=()=>dialog.close()
   dialog.onclose=()=>{
-   clearTimeout(run?.timer);run=null
-   hideTip();terrain.replaceChildren()
-   tip.querySelector('b').textContent=tip.querySelector('span').textContent=''
+   if(dialog.open)return
+   clearScene()
+   picker.replaceChildren()
+   picker.onclick=null
    document.body.classList.remove('in-grove')
   }
   dialog.onpointerdown=e=>{if(!e.target.closest('.fir'))hideTip()}
@@ -158,86 +169,161 @@ const grove=(()=>{
   addEventListener('pagehide',()=>{if(dialog.open)dialog.close()})
   document.addEventListener('visibilitychange',()=>{
    if(!dialog.open||!run)return
-   if(document.hidden){clearTimeout(run.timer);hideTip()}
-   else refresh(run)
+   if(document.hidden){clearTimeout(run.timer);hideTip();displayCode(false)}
+   else if(run.request)refresh(run)
   })
  }
  function report(text,problem=false){
   if(status.textContent!==text)status.textContent=text
   status.classList.toggle('grove-warn',problem)
  }
+ function displayCode(visible){
+  const shown=!!code&&visible
+  showCode.hidden=!code
+  showCode.setAttribute('aria-expanded',String(shown))
+  showCode.textContent=shown?code.slice(0,4)+' '+code.slice(4):'Показать код'
+  showCode.title=shown?'Скрыть код группы':'Код для входа учеников на эту поляну'
+ }
+ function clearScene(){
+  clearTimeout(run?.timer)
+  run=null;code='';displayCode(false)
+  terrain.replaceChildren();terrain.style.removeProperty('width')
+  hideTip();hint.hidden=notice.hidden=accessForm.hidden=true
+  tip.querySelector('b').textContent=tip.querySelector('span').textContent=''
+  accessForm.onsubmit=null;accessForm.reset()
+  accessForm.querySelector('.grove-error').textContent=''
+  dialog.scrollTop=0
+ }
+ const current=session=>run===session&&dialog.open
  async function refresh(session){
-  if(run!==session||!dialog.open||document.hidden||session.busy)return
+  if(!current(session)||document.hidden||session.busy)return
   session.busy=true
   clearTimeout(session.timer)
+  const next=Date.now()+refreshMs
   try{
    const [result]=await Promise.all([session.request(),images()])
-   if(run!==session||!dialog.open)return
-   if(document.hidden)return
+   if(!current(session)||document.hidden)return
    if(!Array.isArray(result.trees))throw Error('offline')
+   if(session.teacher&&code!==result.code){
+    code=result.code||''
+    displayCode(false)
+   }
    draw(result.trees)
    const slot=session.slot
    if(slot&&slot.sent!==slot.next){
     report('Твоя ёлка ещё обновляется',true)
     flush(slot)
-   }else report('Обновляется автоматически')
+   }else report('Обновление каждые 30 секунд')
   }catch(e){
-   if(run!==session||!dialog.open)return
-   if(e.message==='verify'||e.message==='disabled'){
-    hideTip();terrain.replaceChildren()
-    tip.querySelector('b').textContent=tip.querySelector('span').textContent=''
-    report('Доступ закрыт',true)
-    notice.hidden=false
-    notice.textContent=e.message==='disabled'?'Преподавательская поляна недоступна.':'Войди в игру заново, чтобы подтвердить группу.'
+   if(!current(session))return
+   if(e.message==='login'){
+    dialog.close()
+    session.endSession()
     return
    }
-   report('Нет связи. Пробуем снова…',true)
+   if(e.message==='verify'||e.message==='disabled'){
+    clearScene()
+    if(e.message==='verify'&&session.join){session.join();return}
+    report('Доступ закрыт',true)
+    notice.hidden=false
+    notice.textContent='Поляны групп пока недоступны.'
+    return
+   }
+   report('Нет связи. Повторим через 30 секунд',true)
    if(!terrain.childElementCount){
     notice.hidden=false
     notice.textContent=e.message==='images'?'Не загрузились картинки.':'Ждём ответа сервера…'
    }
   }finally{session.busy=false}
-  if(run===session&&dialog.open&&!document.hidden)session.timer=setTimeout(()=>refresh(session),2500)
+  if(current(session)&&!document.hidden)session.timer=setTimeout(()=>refresh(session),Math.max(1000,next-Date.now()))
  }
- function start(request,slot){
-  clearTimeout(run?.timer)
-  terrain.replaceChildren();terrain.style.removeProperty('width');hideTip();dialog.scrollTop=0
+ function selectGroup(group){
+  clearScene()
+  dialog.querySelector('h2 em').textContent='группы '+group
+  for(const button of picker.children)button.setAttribute('aria-pressed',String(button.value===group))
+ }
+ function start(session){
   notice.hidden=false;notice.textContent='Собираем ёлки…'
   report('Подключаемся…')
-  run={request,slot}
-  refresh(run)
+  run=session
+  refresh(session)
  }
- function open(studentGroup){
+ function open(teacher){
   setup()
-  picker.hidden=!!studentGroup
-  dialog.querySelector('.grove-group').textContent=studentGroup?'Группа '+studentGroup:''
+  if(!teacher)picker.replaceChildren()
+  picker.parentElement.hidden=!teacher
   document.body.classList.add('in-grove')
   dialog.showModal();dialog.scrollTop=0
  }
  function openStudent(p,state){
-  if(!p.pass||p.test)return
-  const first=sync(p,state,true)
-  open(p.group)
-  start(async()=>{
-   await first
-   return api('clearing',p.sid,{pass:p.pass})
-  },pending.get(p.id))
+  if(!p.treePass||p.test)return
+  open(false)
+  selectGroup(p.group)
+  const key='ny-grove.'+p.id
+  function visit(pass){
+   clearScene()
+   const first=sync(p,state,true)
+   start({slot:pending.get(p.id),join,request:async()=>{
+    await first
+    return api('clearing',p.sid,{pass})
+   }})
+  }
+  function join(){
+   try{sessionStorage.removeItem(key)}catch{}
+   const session=run={}
+   const input=accessForm.querySelector('input'),error=accessForm.querySelector('.grove-error')
+   const button=accessForm.querySelector('button')
+   report('Вход по коду группы')
+   accessForm.hidden=false;button.disabled=false;input.focus()
+   accessForm.onsubmit=async e=>{
+    e.preventDefault()
+    if(button.disabled)return
+    const digits=input.value.replace(/\s/g,'')
+    if(!/^\d{8}$/.test(digits)){error.textContent='Введи восемь цифр.';input.focus();return}
+    error.textContent='';button.disabled=true
+    try{
+     const answer=await api('joinClearing',p.sid,{code:digits,pass:p.treePass})
+     if(!current(session))return
+     try{sessionStorage.setItem(key,answer.pass)}catch{}
+     visit(answer.pass)
+    }catch(e){
+     if(!current(session))return
+     error.textContent=e.message==='invalid_code'?'Код не подошёл. Проверь цифры и номер группы.':
+      e.message==='verify'?'Войди в игру заново, чтобы обновить доступ.':
+      e.message==='slow'?'Слишком много попыток. Подожди минуту.':'Нет связи. Попробуй ещё раз.'
+     button.disabled=false;input.select()
+    }
+   }
+  }
+  let pass=p.pass
+  if(!pass)try{pass=sessionStorage.getItem(key)}catch{}
+  if(pass)visit(pass)
+  else join()
+ }
+ async function teacherTrees(group){
+  const r=await fetch('api/admin?clearing=1&group='+encodeURIComponent(group),
+   {cache:'no-store',signal:AbortSignal.timeout(10000)})
+  if(r.status===401)throw Error('login')
+  if(r.status===403)throw Error('disabled')
+  if(!r.ok)throw Error('offline')
+  const result=await r.json()
+  if(result.group!==group)throw Error('offline')
+  return result
  }
  function openTeacher(group,endSession){
-  open('')
-  picker.value=/^[1-6]$/.test(group)?group:''
-  picker.onchange=()=>{
-   const selected=picker.value
-   start(async()=>{
-    const r=await fetch('api/admin?clearing=1&group='+encodeURIComponent(selected),
-     {cache:'no-store',signal:AbortSignal.timeout(10000)})
-    if(r.status===401){dialog.close();endSession();throw Error('login')}
-    if(r.status===403)throw Error('disabled')
-    if(!r.ok)throw Error('offline')
-    return r.json()
-   })
+  open(true)
+  picker.innerHTML=[1,2,3,4,5,6,7,8].map(n=>
+   '<button type="button" value="'+n+'" aria-label="Группа '+n+'">'+n+'</button>').join('')
+  function choose(selected){
+   lastGroup=selected
+   selectGroup(selected)
+   start({teacher:true,endSession,request:()=>teacherTrees(selected)})
   }
-  picker.onchange()
+  picker.onclick=e=>{
+   const button=e.target.closest('button')
+   if(button&&button.value!==lastGroup)choose(button.value)
+  }
+  choose(/^[1-8]$/.test(group)?group:lastGroup)
  }
  return {sync,openStudent,openTeacher,isOpen:()=>!!dialog?.open}
 })()

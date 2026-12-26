@@ -81,3 +81,57 @@ test('в локальной демонстрации поляны доступ �
   if(oldKey===undefined)delete process.env.NY_SERVER_KEY;else process.env.NY_SERVER_KEY=oldKey
  }
 })
+
+test('восемь отдельных полян, код преподавателя и доступ только к группе своего входа',async()=>{
+ const names=['Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь']
+ const design={items:Array.from({length:14},(_,at)=>({kind:'ball',color:1,at})),
+  shape:0,palette:1,pattern:1,lights:true,gift:3,star:2}
+ const users=[],codes=new Set()
+ const gallery=async group=>(await admin('/api/admin?clearing=1&group='+group)).json()
+ assert.equal((await request('/api/admin?clearing=1&group=8')).status,401)
+ for(const i of names.keys()){
+  const group=String(i+1),name=names[i]+' Зимний'
+  const u=await post('hello',{name,group})
+  assert.ok(u.treePass&&!u.pass)
+  const {code,trees}=await gallery(group)
+  assert.deepEqual(trees,[])
+  assert.match(code,/^\d{8}$/)
+  codes.add(code)
+  const level='lesson-'+u.variant
+  const save=(level,pass=u.treePass)=>post('tree',{pass,level,group:'5',design},u.sid)
+  assert.deepEqual(await save(i===7?'lesson-1':'lesson-8'),{error:'design'})
+  assert.deepEqual(await save(level),{saved:true})
+  const task=level+(i<6?'-exam4-':'-adapt-')
+  const check=(n,answer='1')=>post('check',{task:task+n,code:'synthetic_code',answer},u.sid)
+  const total=i===6?6:1
+  for(let j=1;j<=total;j++)assert.equal((await check(j)).ok,true)
+  if(i===7){
+   assert.equal((await check(2,'wrong')).ok,false)
+   await post('reveal',{task:task+2,confirm:true},u.sid)
+  }
+  users.push({...u,code,save,level})
+ }
+ assert.equal(codes.size,8)
+ for(const [i,u] of users.entries()){
+  const other=users[(i+1)%users.length]
+  const join=(code,pass=u.treePass)=>post('joinClearing',{pass,code,group:other.group},u.sid)
+  const see=pass=>post('clearing',{pass,group:other.group,teacher:true},u.sid)
+  assert.deepEqual(await join(other.code),{error:'invalid_code'})
+  assert.deepEqual(await join(u.code,other.treePass),{error:'verify'})
+  assert.deepEqual(await see(u.treePass),{error:'verify'})
+  const {pass}=await join(u.code)
+  assert.ok(pass)
+  assert.deepEqual(await u.save(u.level,pass),{error:'verify'})
+  assert.deepEqual(await post('clearing',{pass},other.sid),{error:'verify'})
+  const view=await see(pass)
+  assert.deepEqual(view,{trees:(await gallery(u.group)).trees})
+  assert.doesNotMatch(JSON.stringify(view),/sid|group|answer|code|pass|task|level|wrong|synthetic/)
+  assert.equal(view.trees.length,1)
+  const [fir]=view.trees
+  assert.equal(fir.name,u.name)
+  assert.equal(fir.solved.length,i===6?6:1)
+  assert.equal(fir.rank,i===6?7:1)
+  assert.equal(fir.design.items.length,[1,2,1,2,2,2,14,2][i])
+  assert.equal(fir.design.star,i===6?2:0)
+ }
+})

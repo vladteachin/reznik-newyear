@@ -143,7 +143,7 @@ test('команда преподавателя закрепляет конкр�
 })
 test('рабочий вход не записывает посещение до готовности комплекта и не принимает архивные задания',async()=>{
  const lessons=[],calls=[],modules={'./_ip.js':(req,ip)=>ip,'./_groups.js':(await import('../api/_groups.js')).default,
-  './_clearing.js':{},'node:crypto':await import('node:crypto'),'../tasks.js':lessons}
+  './_clearing.js':{access:async()=>({})},'node:crypto':await import('node:crypto'),'../tasks.js':lessons}
  let ready=false
  modules['./_rpc.js']=async(name,args)=>{
   calls.push(name)

@@ -19,21 +19,46 @@ body.in-grove{overflow:hidden}
 #grove .grove-state{font-size:13px;font-weight:510;color:#ebf6ff;text-align:left;text-shadow:0 2px 6px #061530}
 #grove .grove-state::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin:0 9px 1px 0;background:#80e7c7;box-shadow:0 0 10px #63e7cf}
 #grove .grove-state.grove-warn::before{background:#ffcf79;box-shadow:0 0 8px #eaab56}
-#grove .grove-close,#grove select{
+#grove .grove-close,#grove .grove-code{
  display:inline-flex;align-items:center;gap:13px;white-space:nowrap;line-height:1.35;
  border:1px solid #e8f4ff4d;border-radius:24px;padding:10px 18px;font:530 14px/1.35 Inter,Arial,sans-serif;
  background:#0a1c39b8;color:#fff;cursor:pointer
 }
 #grove .grove-close span{font-size:21px;line-height:16px}
-#grove .grove-close:hover,#grove select:hover{color:#ffdc91;border-color:#ffdc91}
+#grove .grove-close:hover,#grove .grove-code:hover{color:#ffdc91;border-color:#ffdc91}
 #grove h2{color:#fffcf6;font:400 clamp(46px,min(6.7vw,10vh),90px)/1 Georgia,serif;letter-spacing:-.045em;margin:clamp(0px,1vh,12px) 0 16px;text-shadow:0 3px 22px #041332}
 #grove h2 em{color:#ffda8b;font-weight:400}
 #grove .grove-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 18px;font-size:15px;text-shadow:0 2px 5px #0e1536}
-#grove .grove-group{color:#ffdf9a;font-weight:650}
-#grove .grove-group:empty{display:none}
-#grove select{width:auto;height:auto;padding:7px 12px;color:#ffdf9a}
-#grove option{background:#0b1c3e}
-#grove .grove-controls p{margin:0;color:#ebf6ff}
+#grove .grove-groups{
+ display:flex;gap:3px;background:#0316329c;padding:4px;
+ border:1px solid #d5e9ff47;border-radius:28px
+}
+#grove .grove-groups button{
+ width:clamp(30px,8.5vw,41px);height:40px;padding:0;border-radius:30px;font:600 16px Inter,Arial,sans-serif;
+ background:none;color:#f5fbff;border:none;cursor:pointer
+}
+#grove .grove-groups button[aria-pressed=false]:hover{background:#ffffff20}
+#grove .grove-groups button[aria-pressed=true]{color:#10203a;background:linear-gradient(100deg,#ffe6a9,#ffca67)}
+#grove .grove-code{justify-content:center;min-width:145px;color:#ffdf9a;font-variant-numeric:tabular-nums}
+#grove .grove-code[aria-expanded=true]{letter-spacing:.13em}
+#grove .grove-hint{margin:12px auto 0;color:#ebf6ff;font-size:14px;text-shadow:0 2px 6px #041332}
+#grove .grove-access{
+ width:min(385px,100%);background:linear-gradient(140deg,#132f54f7,#081831fa);
+ border:1px solid #d2eaff44;box-shadow:0 20px 60px #03163066;border-radius:24px;
+ padding:clamp(20px,4vw,32px);line-height:1.55;text-align:left
+}
+#grove .grove-access label{font:500 27px Georgia,serif;color:#ffdf9a}
+#grove .grove-access p{font-size:15px;color:#e3efff;margin:12px 0 18px}
+#grove .grove-access input{
+ width:100%;height:52px;font:600 22px Inter,Arial,sans-serif;letter-spacing:.17em;padding:8px;
+ border:1px solid #abcfee88;border-radius:12px;background:#081932;color:#fff;text-align:center
+}
+#grove .grove-error{color:#ffbfae;font-size:14px;margin:12px 0}
+#grove .grove-access button{
+ height:48px;width:100%;border:0;border-radius:12px;background:linear-gradient(110deg,#ffe5a7,#ffc865);
+ color:#10203a;font:650 16px Inter,Arial,sans-serif;cursor:pointer
+}
+#grove .grove-access button:disabled{opacity:.7;cursor:progress}
 #grove .grove-ground{
  flex:1 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;
  overflow:clip;isolation:isolate;padding:16px 3vw 4vh
@@ -75,14 +100,17 @@ body.in-grove{overflow:hidden}
  background:#071936f7;box-shadow:0 10px 26px #04163242;border-radius:16px;
  text-align:center;overflow-wrap:anywhere
 }
+#grove .grove-groups button:focus-visible,#grove .grove-code:focus-visible{outline:2px solid #78e1ff;outline-offset:2px}
 #grove .grove-tip b{display:block;font-size:16px;color:#ffdb91;margin-bottom:3px}
 @media(max-width:800px){
- header:has(#openGrove){flex-wrap:wrap;gap:12px}
- header:has(#openGrove) nav{flex-wrap:wrap}
+ header:has(.grove-action){flex-wrap:wrap;gap:12px}
+ header:has(.grove-action) nav{flex-wrap:wrap}
  #grove .grove-sky{padding-top:14px}
  #grove h2{margin:22px 0 14px}
  #grove .grove-controls{gap:7px 12px;font-size:14px}
- #grove .grove-controls p{width:100%}
+ #grove .grove-groups{gap:1px}
+ #grove .grove-code{padding:8px 14px}
+ #grove .grove-hint{margin-top:8px}
  #grove .grove-close{padding:9px 14px}
  #grove .grove-state{font-size:12px}
  #grove .grove-ground{padding:14px 3vw 32px}
