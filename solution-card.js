@@ -71,21 +71,20 @@ const solutionCard=(()=>{
  }
  const closeButton='<button type="button" class="round rc-close" aria-label="Закрыть">'+icon('close')+'</button>'
  function header(num,title,status=''){
-  return '<div class="rc-sky">'+closeButton+'<div class="rc-label">Задание № '+escape(num)+'</div><h2 id="solutionTitle">'+title+'</h2>'+status+'</div>'
+  return '<div class="rc-sky">'+closeButton+'<h2 id="solutionTitle">'+title+' '+escape(num)+'</h2>'+status+'</div>'
  }
  function show(box,options,result){
   const {num,question}=options
   const {parts,reviewed,finish}=result
-  const steps=sections(parts),answer=parts.find(b=>b.final)?.text
-  const programs=steps.flatMap(s=>s.blocks.filter(b=>b.code).map(b=>({title:s.title,code:b.code})))
+  // Всё решение на одной странице: ученик листает его сверху вниз.
+  const chapters=sections(parts),steps=[{title:'Решение',blocks:chapters.flatMap(s=>s.blocks)}],answer=parts.find(b=>b.final)?.text
   const views=[]
-  if(question)views.push(['question','file','Условия'])
-  views.push(['steps','book','Разбор'])
-  if(programs.length)views.push(['programs','code','Код'])
-  const status=reviewed?'0 баллов · без награды':result.solved?'Решено самостоятельно':''
+  if(question)views.push(['question','file','Условие'])
+  views.push(['steps','book','Решение'])
+  const status=reviewed?'0 звёзд':''
   const tag=status?'<span class="rc-mark '+(reviewed?'':'rc-solved')+'">'+status+'</span>':''
   box.className='rc-reader'
-  box.innerHTML=header(num,'Решение',tag)+
+  box.innerHTML=header(num,'Решение задания',tag)+
    '<div class="rc-views" role="group" aria-label="Материалы задания">'+views.map(([key,pic,text])=>
     '<button type="button" data-view="'+key+'" aria-controls="rcContent">'+icon(pic)+text+'</button>').join('')+'</div>'+
    '<div class="rc-body"><div class="rc-steps" id="rcSteps" role="group" aria-label="Шаги решения" hidden>'+
@@ -108,9 +107,7 @@ const solutionCard=(()=>{
    const step=steps[page],last=page===steps.length-1
    const title=s=>'<h3>'+escape(s)+'</h3>'
    if(mode==='steps'){
-    content.innerHTML=title(step.title)+step.blocks.map(render).join('')+(last?final:'')
-   }else if(mode==='programs'){
-    content.innerHTML=programs.map(o=>title(o.title)+source(o.code)).join('')+final
+    content.innerHTML=chapters.map(s=>title(s.title)+s.blocks.map(render).join('')).join('')+final
    }else if(mode==='question'){
     content.innerHTML=title('Условие задания')
     const clone=question.cloneNode(true)
@@ -123,8 +120,8 @@ const solutionCard=(()=>{
     content.append(clone)
    }
    const done=finish?'К Деду Морозу':'К задаче'
-   const back=mode==='question'?done:mode==='programs'?'К разбору':page?'Назад':'К условиям'
-   const next=mode==='question'?'К разбору':mode==='steps'&&!last?'Далее':done
+   const back=mode==='question'?done:page?'Назад':'К условию'
+   const next=mode==='question'?'К решению':mode==='steps'&&!last?'Далее':done
    const counter=outline.hidden?'':'<span class="rc-count">Шаг '+(page+1)+' из '+steps.length+'</span>'+
     '<button type="button" class="rc-all" aria-controls="rcSteps" aria-expanded="false">'+icon('list')+'Все шаги</button>'
    foot.innerHTML='<button class="rc-prev" type="button" aria-label="'+back+'">'+icon('back')+'<span>'+back+'</span></button>'+counter+
@@ -133,7 +130,6 @@ const solutionCard=(()=>{
    if(mode==='steps'&&!page&&!question)prev.hidden=true
    prev.onclick=()=>{
     if(mode==='question')box.close()
-    else if(mode==='programs')paint('steps')
     else if(page)paint('steps',page-1)
     else paint('question')
    }
@@ -161,7 +157,7 @@ const solutionCard=(()=>{
    if(b?.classList.contains('rc-image'))enlarge(b.querySelector('img'))
   }
   box.querySelector('.rc-close').onclick=()=>box.close()
-  paint(views[0][0])
+  paint('steps')
  }
  function open(box,options){
   if(box.open)return
@@ -169,11 +165,11 @@ const solutionCard=(()=>{
   let pending=false,loaded=false
   box.className='rc-confirm'
   box.setAttribute('aria-labelledby','solutionTitle')
-  box.innerHTML=header(num,confirm?'Открыть решение?':'Разбор задачи')+
+  box.innerHTML=header(num,'Решение задания')+
    '<div class="rc-choice">'+(confirm?
-    '<p>Если откроешь разбор, за это задание будет <strong>0 баллов</strong>. Получить за него игрушку уже не получится.</p>'+
-    '<button class="primary" type="button" id="keepTrying" autofocus>Продолжить решать'+icon('next')+'</button>'+
-    '<button type="button" id="revealCode">'+icon('book')+'Открыть без награды</button>':'')+
+    '<p>За это задание будет <strong>0 звёзд</strong>.</p>'+
+    '<button class="primary" type="button" id="keepTrying" autofocus>Решить самому'+icon('next')+'</button>'+
+    '<button type="button" id="revealCode">'+icon('book')+'Показать решение</button>':'')+
     '<div role="status" class="rc-status"></div></div>'
   const status=box.querySelector('.rc-status')
   box.oncancel=e=>{if(pending&&confirm)e.preventDefault()}
@@ -188,7 +184,7 @@ const solutionCard=(()=>{
    if(pending)return
    pending=true
    if(confirm)box.querySelectorAll('button').forEach(b=>b.disabled=true)
-   status.textContent='Загружаем разбор…'
+   status.textContent='Загружаем…'
    try{
     const response=await load()
     if(!box.open||!status.isConnected)return
@@ -198,8 +194,8 @@ const solutionCard=(()=>{
    }catch(error){
     if(!status.isConnected)return
     box.querySelectorAll('button').forEach(b=>b.disabled=false)
-    status.textContent=error.message==='unavailable'?'Разбор пока недоступен. Попробуй позже.':
-     confirm?'Связь прервалась. Обнови страницу, чтобы проверить, сохранился ли выбор.':'Разбор не загрузился. Закрой окно и попробуй снова.'
+    status.textContent=error.message==='unavailable'?'Решение пока недоступно. Попробуй позже.':
+     confirm?'Связь прервалась. Обнови страницу, чтобы проверить, сохранился ли выбор.':'Решение не загрузилось. Закрой окно и попробуй снова.'
    }finally{pending=false}
   }
   if(confirm){

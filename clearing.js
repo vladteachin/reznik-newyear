@@ -6,7 +6,7 @@ const grove=(()=>{
   const image=new Image()
   image.onload=()=>{assets[name]=image;resolve()}
   image.onerror=()=>{pictures=null;reject(Error('images'))}
-  image.src='/art/'+name+'.webp'
+  image.src='art/'+name+'.webp'
  })))
 
  // Одновременно отправляем только один снимок данной ёлки. Если ученик успел
@@ -19,7 +19,7 @@ const grove=(()=>{
    while(slot.sent!==slot.next){
     const snapshot=slot.next,{sid,pass,level,design}=JSON.parse(snapshot)
     try{
-     const r=await fetch('/api/game',{method:'POST',headers:{'Content-Type':'application/json'},
+     const r=await fetch('api/game',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({a:'tree',sid,pass,level,design}),signal:AbortSignal.timeout(10000),keepalive:true})
      if(!r.ok||!(await r.json()).saved)break
      slot.sent=snapshot
@@ -229,7 +229,7 @@ const grove=(()=>{
   picker.onchange=()=>{
    const selected=picker.value
    start(async()=>{
-    const r=await fetch('/api/admin?clearing=1&group='+encodeURIComponent(selected),
+    const r=await fetch('api/admin?clearing=1&group='+encodeURIComponent(selected),
      {cache:'no-store',signal:AbortSignal.timeout(10000)})
     if(r.status===401){dialog.close();endSession();throw Error('login')}
     if(r.status===403)throw Error('disabled')

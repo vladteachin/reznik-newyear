@@ -9,9 +9,9 @@
 <link rel="stylesheet" href="style.css?v=48">
 <link rel="stylesheet" href="studio.css?v=43">
 <link rel="stylesheet" href="advent.css?v=49">
-<link rel="stylesheet" href="clearing.css?v=43">
-<link rel="stylesheet" href="solution-card.css?v=4">
-<link rel="stylesheet" href="lesson.css?v=2">
+<link rel="stylesheet" href="clearing.css?v=44">
+<link rel="stylesheet" href="solution-card.css?v=6">
+<link rel="stylesheet" href="lesson.css?v=3">
 <link rel="preload" href="art/tree.webp" as="image">
 <link rel="preload" href="art/village.webp" as="image">
 <script>
@@ -23,20 +23,20 @@ addEventListener('error',e=>{
  document.documentElement.append(box)
 },true)
 </script>
-<script defer src="tasks.js?v=48"></script>
-<script defer src="data.js?v=47"></script>
-<script defer src="calendar.js?v=43"></script>
+<script defer src="tasks.js?v=50"></script>
+<script defer src="data.js?v=49"></script>
+<script defer src="calendar.js?v=44"></script>
 <script defer src="decor.js?v=43"></script>
 <script defer src="reindeer.js?v=44"></script>
 <script defer src="finale.js?v=44"></script>
 <script defer src="visits.js?v=43"></script>
 <script defer src="tree-painter.js?v=44"></script>
-<script defer src="clearing.js?v=43"></script>
+<script defer src="clearing.js?v=44"></script>
 <script defer src="winter.js?v=49"></script>
-<script defer src="studio.js?v=44"></script>
-<script defer src="solution-card.js?v=3"></script>
+<script defer src="studio.js?v=46"></script>
+<script defer src="solution-card.js?v=5"></script>
 <script defer src="answer-fields.js?v=1"></script>
-<script defer src="game.js?v=51"></script>
+<script defer src="game.js?v=53"></script>
 <script defer src="magic.js?v=44"></script>
 <script defer src="show.js?v=43"></script>
 </head>
@@ -50,7 +50,6 @@ addEventListener('error',e=>{
 <main>
 <section id="home">
  <h1 lang="en" translate="no">Happy <em>New Code</em></h1>
- <p class="lead">Решаешь задачу по информатике, получаешь<br>игрушку и вешаешь на свою ёлку.</p>
  <form id="login">
  <label for="student">Имя и фамилия</label>
  <div class="field"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><input id="student" autocomplete="off" placeholder="Маша Иванова" aria-describedby="warning" maxlength="80" required></div>
@@ -70,11 +69,11 @@ addEventListener('error',e=>{
   </select>
   <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
  </div>
- <p id="groupHelp">Номер группы указан в названии твоего чата в Telegram.</p>
+ <p id="groupHelp">Если группы нет, выбери 7 или 8.</p>
  <div id="warning" role="alert"></div>
  <button class="primary" id="start">Наряжать ёлку</button>
  </form>
- <button id="toCalendar"><img src="art/day-owl.webp" alt="" width="64" height="64"><span><b>Прогнозы на ЕГЭ</b>Предсказания и лайфхаки</span></button>
+ <button id="toCalendar"><img src="art/day-owl.webp" alt="" width="64" height="64"><span><b>Прогнозы на ЕГЭ</b></span></button>
 </section>
 <section id="calendar" aria-label="Адвент-календарь" hidden></section>
 <section id="game" hidden></section>
@@ -86,14 +85,9 @@ addEventListener('error',e=>{
 <canvas id="magic" hidden aria-hidden="true"></canvas>
 <div id="announce" role="status" aria-live="polite"></div>
 <dialog id="rules"><button id="close" class="round" aria-label="Закрыть">×</button><h2>Как играть</h2>
-<p>Введи имя и фамилию и выбери свою группу. Откроется твой вариант заданий.</p>
-<p>Вставь код или опиши ход решения, впиши ответ и нажми «Проверить».</p>
-<p id="helpScoring">За самостоятельные решения получаешь украшения. После ошибки можно попробовать снова или открыть решение. За задачу с открытым решением будет 0 баллов.</p>
-<p>Решай в любом порядке. Для всех украшений группе 1 нужно решить 15 задач, группе 3 — 12, группам 2, 4, 5 и 6 — 9, группе 7 — 6, группе 8 — 8. Учитываются только самостоятельные решения.</p>
-<p>Когда до цели останется одно решение, нажми «Выбрать верхушку». После последнего нужного решения она появится на ёлке сама. Если ничего не выбирать, загорится золотая звезда.</p>
-<p>Как только наберёшь нужное количество решений, начнётся финал. После поздравления Деда Мороза нажми «Далее», чтобы перейти к следующей нерешённой задаче. По кнопке «Посмотреть салют» можно снова увидеть поздравление и вернуться к той же задаче.</p>
-<p>Преподаватель может объявить финал раньше. Закончи текущее задание, посмотри поздравление и возвращайся к остальным задачам, когда захочешь.</p>
-<p>В календаре открывай любую дверь: там предсказание, лайфхак и короткий вопрос.</p>
-<p>Ёлка сохраняется в этом браузере, поэтому заходи с одного и того же компьютера.</p>
+<p>Вставь код или ход решения, впиши ответ и нажми «Проверить».</p>
+<p id="helpScoring">С первого раза — 1 звезда. После ошибки можно решить ещё раз и получить 0,5 звезды или открыть решение, тогда 0.</p>
+<p>За звёзды открываются украшения для ёлки. Сколько звёзд осталось до финала, видно над заданиями.</p>
+<p>Заходи с одного и того же устройства: ёлка сохраняется в браузере.</p>
 <button class="primary" id="ok">Понятно</button></dialog>
 </body></html>

@@ -1,5 +1,6 @@
 'use strict';
 const rpc = require('./_rpc.js');
+const clientIp = require('./_ip.js');
 const groups = require('./_groups.js');
 const lessons = require('../tasks.js');
 const clearing = require('./_clearing.js');
@@ -25,7 +26,7 @@ function studentId(device, name) {
 
 const requests = new Map();
 function tooMany(req) {
-  const ip = String(req.headers['x-real-ip'] || req.socket?.remoteAddress || 'local');
+  const ip = clientIp(req, String(req.headers['x-real-ip'] || req.socket?.remoteAddress || 'local'));
   const now = Date.now();
   let current = requests.get(ip);
   if (!current || current.until <= now) {

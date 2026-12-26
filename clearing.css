@@ -12,7 +12,7 @@ body.in-grove{overflow:hidden}
 #grove::backdrop{background:#071731}
 #grove::before{
  content:"";position:fixed;inset:0;pointer-events:none;z-index:-2;
- background:linear-gradient(180deg,#0613304a,transparent 58%,#98b5de55),url('/art/village.webp') center 48% / cover no-repeat
+ background:linear-gradient(180deg,#0613304a,transparent 58%,#98b5de55),url('art/village.webp') center 48% / cover no-repeat
 }
 #grove .grove-sky{position:relative;text-align:center;padding:clamp(14px,3vh,36px) 4vw 0}
 #grove .grove-bar{display:flex;align-items:center;justify-content:space-between;gap:12px}

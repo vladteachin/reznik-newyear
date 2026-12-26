@@ -142,7 +142,7 @@ test('команда преподавателя закрепляет конкр�
  assert.equal((await check(second,'v3-1','1')).ok,true)
 })
 test('рабочий вход не записывает посещение до готовности комплекта и не принимает архивные задания',async()=>{
- const lessons=[],calls=[],modules={'./_groups.js':(await import('../api/_groups.js')).default,
+ const lessons=[],calls=[],modules={'./_ip.js':(req,ip)=>ip,'./_groups.js':(await import('../api/_groups.js')).default,
   './_clearing.js':{},'node:crypto':await import('node:crypto'),'../tasks.js':lessons}
  let ready=false
  modules['./_rpc.js']=async(name,args)=>{
@@ -222,7 +222,7 @@ test('варианты разной длины, варианты с разбор
  appendLessons(lengths.map((n,k)=>({variant:k?7:1,tasks:Array.from({length:n},(_,i)=>({
    id:'lesson-'+(k?7:1)+'-'+(i+1),num:i+1,title:'Пример',html:'<p>Пример</p>'}))})),null,sample)
  const context={levels:sample.order}
- const code=read('../data.js')+'\n;({makePlayer,fresh,markReviewed,markDone,completed,independent,score,nextTask,toyCount,lessonFor})'
+ const code=read('../data.js')+'\n;({makePlayer,fresh,markReviewed,markDone,completed,stars,score,nextTask,toyCount,lessonFor})'
  const lib=runInNewContext(code,context)
  for(const [k,n] of lengths.entries()){
    const p=lib.makePlayer({sid:'demo'},lib.lessonFor(k?7:1).key)
@@ -235,7 +235,7 @@ test('варианты разной длины, варианты с разбор
      if(i<wins)lib.markDone(s,i)
      else{lib.markReviewed(s,i);assert.equal(lib.toyCount(s,true),before)}
     }
-    assert.equal(lib.completed(s),true);assert.equal(lib.independent(s),wins)
+    assert.equal(lib.completed(s),true);assert.equal(lib.stars(s),wins)
     assert.equal(lib.nextTask(s),-1)
     assert.equal(lib.score(s)===7,wins===n)
     assert.equal(lib.toyCount(s,true)===14,wins===n)
@@ -278,7 +278,7 @@ test('сверка доступа, повторная миграция, врем
   const rows=await query(report,['2000-01-01','2099-01-01'])
   assert.equal(rows.length,2)
   assert.ok(rows.every(row=>row.check_duplicate&&!('answer' in row)&&!('code' in row)))
-  assert.deepEqual(rows.map(r=>r.points).sort(),[0,1])
+  assert.deepEqual(rows.map(r=>Number(r.points)).sort(),[0,.5])
   assert.equal((await query(report,['2000-01-01','2001-01-01'])).length,0)
  }finally{await db.close()}
 })
@@ -311,7 +311,7 @@ test('единый пробник, три цели и продолжение б�
  assert.equal(tasks.flatMap(t=>t.files).length,9)
  assert.ok(tasks.every(t=>!('answer' in t)&&!('solution' in t)&&!t.html.includes('<summary>Ответ')))
  const ids=tasks.map(t=>t.id)
- const lib=runInNewContext(read('../data.js')+'\n;({makePlayer,fresh,markReviewed,markDone,independent,score,nextTask,toyCount,reachedFinale})',
+ const lib=runInNewContext(read('../data.js')+'\n;({makePlayer,fresh,markReviewed,markDone,stars,score,nextTask,toyCount,reachedFinale})',
   {levels:[{variant:1,key:'lesson-1',set:ids}]})
  const db=new PGlite(),secret=randomUUID()
  const query=async(q,values=[])=>(await db.query(q,values)).rows
@@ -454,7 +454,7 @@ test('Поля соответствуют варианту, ссылки на г
  const {encode,restore,parsePaste}=runInNewContext(read('../answer-fields.js')+'\n;answerFields')
  for(const {tasks,variant} of groups){
   const formats=tasks.filter(t=>t.fields)
-  assert.deepEqual(formats.map(t=>+t.num),variant===1?[17,18,20,25,26,27]:[3,5,9,10])
+  assert.deepEqual(formats.map(t=>+t.num),variant===1?[17,18,20,25,26,27]:variant===9?[17,18,20]:[3,5,9,10])
   for(const {id,fields} of formats){
    assert.equal(JSON.stringify(bank[id][5]),JSON.stringify(fields))
    const size=fields.columns?2*(fields.rows||1):fields.size||7
@@ -489,7 +489,7 @@ test('Одна таблица, пара или список записывают
  try{
   await db.exec(read('schema.sql'))
   await run("insert into ny_config values('server',$1)",[createHash('sha256').update(secret).digest('hex')])
-  for(const {variant,tasks} of groups){
+  for(const {variant,tasks} of groups.filter(l=>l.variant<9)){
    for(const {id,num,fields} of tasks.filter(t=>t.fields)){
     const parts=Array.from({length:fields.rows?10:fields.size||2},(_,i)=>String(31+i))
     const expected=fields.list?'['+parts.join(',')+']':parts.join(' ')
@@ -507,5 +507,39 @@ test('Одна таблица, пара или список записывают
     assert.equal(rows[0].answer,encode(fields,parts))
    }
   }
+ }finally{await db.close()}
+})
+
+test('После ошибки решение даёт 0,5 звезды в игре и в базе, вариант преподавателя ученикам закрыт',async()=>{
+ const tasks=JSON.parse(read('lesson-sets.json')).find(l=>l.variant===1).tasks.map(t=>t.id)
+ const lib=runInNewContext(read('../data.js')+'\n;({makePlayer,fresh,markDone,markReviewed,reconcile,stars,reachedFinale})',
+  {levels:[{variant:1,key:'lesson-1',set:tasks}]})
+ const db=new PGlite(),secret=randomUUID(),sid=randomUUID()
+ const run=async(q,v=[])=>(await db.query(q,v)).rows[0]?.r
+ try{
+  await db.exec(read('schema.sql'))
+  await run("insert into ny_config values('server',$1)",[createHash('sha256').update(secret).digest('hex')])
+  await run("insert into ny_tasks(id,level,pos,num,title,answer,solution) select id,'lesson-1',num,num::text,'Пример','example','[{\"code\":\"example\"}]' from unnest($1::text[]) with ordinality as x(id,num)",[tasks])
+  await run("insert into ny_tasks(id,level,pos,num,title,answer) values('lesson-9-x','lesson-9',0,'1','Пример','example')")
+  const enter=()=>run("select ny_hello($1,$2,'Зимний Пример','2') r",[secret,sid])
+  const check=async(id,answer='example')=>{
+   await run("update ny_attempts set at=now()-interval '1 minute' where sid=$1",[sid])
+   return run("select ny_check($1,$2,$3,$4,'print(123456)') r",[secret,sid,id,answer])
+  }
+  const claim=id=>run("select ny_start_finale($1,$2,$3) r",[secret,sid,id])
+  const state=async()=>{
+   const u=await enter(),p=lib.makePlayer({sid,reviews:true,goal:9,...u},'lesson-1')
+   return {p,s:lib.reconcile(lib.fresh(27,0),p,u.solved)}
+  }
+  await enter()
+  // Две задачи после ошибки и восемь с первого раза дают девять звёзд.
+  for(let i=0;i<10;i++){
+   if(i<2)assert.equal((await check(tasks[i],'wrong')).ok,false)
+   assert.equal((await check(tasks[i])).ok,true)
+   const {p,s}=await state(),n=i<2?(i+1)/2:i
+   assert.equal(lib.stars(s),n);assert.equal(lib.reachedFinale(s,p),n>=9)
+   assert.equal((await claim(tasks[i])).start,n>=9)
+  }
+  await assert.rejects(check('lesson-9-x'),/unknown task/)
  }finally{await db.close()}
 })

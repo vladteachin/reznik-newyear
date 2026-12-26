@@ -14,7 +14,7 @@ const calendar=(()=>{
  function draw(){
   const s=load()
   panel.innerHTML='<div class="row"><h2 tabindex="-1">Прогнозы на ЕГЭ</h2><span class="links">'+(s.open.length>1?'<button class="link" id="leaf">Перелистать открытые</button>':'')+'<button class="link" id="fromCalendar">Назад</button></span></div>'+
-   '<div id="clock"></div><p class="calendar-lead">Открывай любую дверь. За ней предсказание, лайфхак для ЕГЭ и короткий вопрос. Ответишь верно, и под ёлкой прибавится мандарин.</p>'+
+   '<div id="clock"></div>'+
    '<div class="fairy" aria-hidden="true">'+'<i></i>'.repeat(15)+'</div><div class="doors">'+doors.map(([pic],i)=>{
     const open=s.open.includes(i)
     return '<button class="door'+' ready'+(open?' open':'')+(s.won.includes(i)?' won':'')+'" data-door="'+i+'" aria-label="'+title(i)+(open?', открыта':'')+'">'+
@@ -43,17 +43,17 @@ const calendar=(()=>{
   const [pic,text,trick,question,answer]=doors[i],won=load().won.includes(i)
   box.innerHTML='<img src="art/day-'+pic+'.webp" alt="" width="418" height="418"><div class="fortune-text"><button class="round shut" aria-label="Закрыть">×</button>'+
    '<h2>'+title(i)+'</h2><p class="omen">'+text+'</p><p class="trick"><b>Лайфхак</b>'+trick+'</p><p class="quick">'+question+'</p>'+
-   (won?'<p class="good" role="status">Мандарин уже под ёлкой.</p>':
+   (won?'<p class="good" role="status">Верно!</p>':
     '<form><input aria-label="Ответ" placeholder="Ответ" inputmode="numeric" maxlength="6" required autocomplete="off"><button class="primary">Ответить</button></form><div class="bad" role="status"></div>')+'</div>'
   box.querySelector('.shut').onclick=()=>box.close()
   const form=box.querySelector('form')
   if(form)form.onsubmit=e=>{
    e.preventDefault()
    const input=form.querySelector('input'),value=input.value.trim()
-   if(!/^\d+$/.test(value)||seal('day'+i,Number(value))!==answer){box.querySelector('.bad').textContent='Нет, подумай ещё.';input.select();return}
+   if(!/^\d+$/.test(value)||seal('day'+i,Number(value))!==answer){box.querySelector('.bad').textContent='Неверно.';input.select();return}
    const s=load();if(!s.won.includes(i))s.won.push(i);save(s);chime(3);magic.mandarin()
    box.querySelector('.bad').remove()
-   form.outerHTML='<p class="good" role="status">Верно! Мандарин уже под ёлкой.</p>'
+   form.outerHTML='<p class="good" role="status">Верно!</p>'
    panel.querySelector('[data-door="'+i+'"]').classList.add('won')
   }
   if(!box.open)box.showModal()

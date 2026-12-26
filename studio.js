@@ -8,7 +8,7 @@ const studio=(()=>{
  const d=()=>state.decor
  const count=()=>availableToys()
  // Последняя задача по-прежнему даёт награду. Примерить её можно на шаг раньше.
- const fitting=()=>!preview&&!!player?.lesson&&independent(state)===player.goal-1
+ const fitting=()=>!preview&&!!player?.lesson&&stars(state)>=player.goal-1&&stars(state)<player.goal
  const lockedTab=i=>rank()<unlock[i]&&!(i===4&&fitting())
  const target=i=>i===4&&player?.lesson?player.goal-1:unlock[i]===1?1:Math.ceil(unlock[i]*(player?.goal||state.solved.length)/7)
  const current=()=>d().items[index]
@@ -69,7 +69,7 @@ const studio=(()=>{
    'data-drag="toy" class="'+(o.at!==null?'placed':'')+'"')).join('')
   const shapes=decor.shapes.map(kind=>button('kind',kind,picture({kind,color:0}),decor.sets[kind][0],item.kind===kind)).join('')
   const colors=art.colors.map((color,i)=>button('color',i,picture({...item,color:i}),color,i===item.color)).join('')
-  const fill=rank()>=6&&label()?'<button class="link fill" data-do="fill">Развесить остальные за меня</button>':''
+  const fill=rank()>=6&&label()?'<button class="link fill" data-do="fill">Развесить остальные</button>':''
   return caption('Мои игрушки')+group(picked,'tray')+fill+
    caption('Форма <span>'+art.name+'</span>')+group(shapes,'shapes')+
    caption('Цвет <span>'+art.colors[item.color]+'</span>')+group(colors,'tints')
@@ -88,8 +88,7 @@ const studio=(()=>{
  }
  function content(){
   if(lockedTab(tab)){
-   const hints=['Гирлянда зажжётся после первой самостоятельной задачи.','Первые игрушки получишь за первую самостоятельную задачу.','Чтобы появился снеговик, реши самостоятельно '+target(2)+' из '+state.solved.length+'.','Чтобы получить подарки, реши самостоятельно '+target(3)+' из '+state.solved.length+'.','Звезда появится после '+target(4)+' самостоятельных решений.']
-   if(tab===4&&player?.lesson)hints[4]='Выбор верхушки откроется за одно решение до цели. Сейчас нужно решить самостоятельно '+target(4)+' из '+state.solved.length+'.'
+   const hints=['Откроется за первую решённую задачу.','Откроются за первую решённую задачу.','Нужно звёзд: '+target(2),'Нужно звёзд: '+target(3),'Нужно звёзд: '+target(4)]
    return '<div class="locked">'+lock+'<h3>'+sections[tab]+'</h3><p>'+hints[tab]+'</p></div>'
   }
   if(tab===0)return lightsPanel()
@@ -103,10 +102,10 @@ const studio=(()=>{
  }
  function actions(){
   if(lockedTab(tab))return ''
-  if(tab===4&&fitting())return '<div class="advice">Выбор сохранён. Реши ещё одну задачу самостоятельно, и эта верхушка засияет на ёлке.</div>'
+  if(tab===4&&fitting())return '<div class="advice">Верхушка появится с последней звездой.</div>'
   const removable=(tab===1&&current().at!==null)||(tab===2&&d().snowAt!==null)
-  const msg=['',current().at===null?'Нажми на плюс или перетащи игрушку на ёлку.':'Игрушку можно перевесить на свободный плюс.',
-   '','Нажми на два подарка по очереди, и они поменяются местами.',''][tab]
+  const msg=['',current().at===null?'Нажми на плюс или перетащи игрушку на ёлку.':'',
+   '','Нажми на два подарка, чтобы поменять их местами.',''][tab]
   const link=tab===0?button('toggle',0,d().lights?'Снять':'Зажечь','Включить или снять гирлянду'):removable?button('remove',0,'Снять','Убрать в инвентарь'):''
   return '<div class="advice"><span>'+(feedback||msg)+'</span>'+link+'</div>'
  }
@@ -162,7 +161,7 @@ const studio=(()=>{
   const choose=game.querySelector('#chooseTop')
   if(choose){
    choose.innerHTML=icon(decor.stars[d().star])+'Выбрать верхушку'
-   choose.title='Сейчас выбрана '+topper[d().star].toLowerCase()+'. Верхушка появится за следующее самостоятельное решение.'
+   choose.title='Сейчас выбрана '+topper[d().star].toLowerCase()+'. Верхушка появится, когда наберёшь последнюю звезду.'
   }
  }
  function bind(won){
@@ -226,7 +225,7 @@ const studio=(()=>{
   }else if(tab===2&&decor.snow[at])d().snowAt=at
   else return
   chime(2)
-  save(tab===2?'Снеговик доволен.':label()?'Висит! Бери следующую.':'Всё, коробка с игрушками пустая.')
+  save('')
   const placed=layer.querySelector('.here')
   if(placed&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    placed.animate([{boxShadow:'0 0 0 1px #ffdb86'},{boxShadow:'0 0 0 16px #ffdb8600'}],{duration:480})
@@ -260,7 +259,7 @@ const studio=(()=>{
   else if(action==='remove'){
    if(tab===2)d().snowAt=null
    else current().at=null
-   feedback='Сняли.'
+   feedback=''
   }else if(action==='toggle')d().lights=!d().lights
   else if(['shape','palette','pattern','star','snowType'].includes(action)){
    d()[action]=v
