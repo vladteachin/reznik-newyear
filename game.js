@@ -412,7 +412,8 @@ function render(won=false){
  replayPlace=null
  document.body.classList.remove('celebrating')
  const n=score(state),i=state.current,done=isDone(state,i),review=isReviewed(state,i),more=i>=player.required
- const id=player.set[i],[,title,prompt,files,hint]=bank[id]
+ const id=player.set[i],[,title,prompt,files,hint,spec]=bank[id]
+ const format=spec?(spec.rows?'matrix':spec.list?'list':'pair'):'single'
  const tab=k=>{
   const answered=isDone(state,k),viewed=isReviewed(state,k),num=bank[player.set[k]][0]
   return '<button data-idx="'+k+'" class="'+(answered?'done ':viewed?'reviewed ':'')+(i===k?'current':'')+'" aria-label="Задание '+esc(num)+(k>=player.required?', добавка':'')+(answered?', решено':viewed?', разбор, 0 баллов':'')+'">'+esc(num)+'</button>'
@@ -433,8 +434,9 @@ function render(won=false){
   (files.length?'<p class="files">'+files.map(([name,url])=>'<a href="'+esc(url)+'" download="'+esc(name)+'">'+esc(name)+'</a>').join('')+'</p>':'')+
   '</div>'+
   (done||review?'<div class="'+(review?'review-note':'good')+'" role="status">'+message+'</div><button id="next" class="primary">'+(ending?'К своей ёлке':'Дальше')+'</button>'+helpButton:
-   '<form id="check" data-task="'+visit+'"><label for="code">Код или ход решения</label><textarea id="code" rows="7" maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Сюда можно добавить код к заданию"></textarea>'+
-   '<div class="answer"><input aria-label="Ответ" placeholder="'+esc(hint)+'" maxlength="200" autocomplete="off"><button class="primary">Проверить</button></div></form><div class="bad" role="status"></div>'+(player.reviews?'':helpButton))
+   '<form id="check" class="'+format+'" data-task="'+visit+'"><label for="code">Код или ход решения</label><textarea id="code" rows="'+(spec?.rows?1:7)+'" maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Сюда можно добавить код к заданию"></textarea>'+
+   (spec?'<div class="answer-parts"></div><div class="answer">':'<div class="answer"><input aria-label="Ответ" placeholder="'+esc(hint)+'" maxlength="200" autocomplete="off">')+
+   '<button class="primary">Проверить</button></div></form><div class="bad" id="checkNote" role="status"></div>'+(player.reviews?'':helpButton))
  const tabs='<div class="tabs'+(player.lesson?' assigned':'')+'">'+row(0,player.required)+'</div>'+
     (state.more.length?'<div class="tabs more"><span>Добавка</span>'+row(player.required,player.set.length)+'</div>':'')
  game.innerHTML='<div class="row"><strong>'+esc(player.name)+(player.group?'<small>'+esc(groupLabel(player.group))+'</small>':'')+'</strong><span class="links"><button class="link" id="openCalendar">Прогнозы на ЕГЭ</button><button class="link" id="leave">На главную</button></span></div><button hidden id="pendingTask" class="link"></button>'+progress+tabs+'<article class="card">'+body+'</article>'
@@ -454,28 +456,22 @@ function render(won=false){
   $('#next').onclick=()=>{const k=nextTask(state);if(ending||k<0)return studio.open(rank());state.current=k;persist();render();ping()}
   return
  }
- const field=$('#check input'),code=$('#code'),note=$('.bad'),button=$('#check .primary')
- code.value=d.code;field.value=d.answer
+ const form=$('#check'),code=$('#code'),note=$('.bad'),button=$('#check .primary')
+ const answers=form.answers=answerFields.bind(form,spec,d,saveDrafts,note)
+ code.value=d.code
  if(player.reviews&&canSee)retryOptions(i)
- field.oninput=()=>{d.answer=field.value;saveDrafts()}
- field.onpaste=e=>{
-  const raw=e.clipboardData?.getData('text')
-  if(!raw||!/[\r\n\t]/.test(raw))return
-  e.preventDefault()
-  field.setRangeText(raw.trim().replace(/\s+/g,' '),field.selectionStart,field.selectionEnd,'end')
-  field.oninput()
- }
  code.oninput=()=>{d.code=code.value;saveDrafts()}
  code.onkeydown=e=>{
   if(e.key!=='Tab'||e.shiftKey||e.altKey||e.ctrlKey||e.metaKey)return
   e.preventDefault();code.setRangeText('    ',code.selectionStart,code.selectionEnd,'end');code.oninput()
  }
- $('#check').onsubmit=async e=>{
+ form.onsubmit=async e=>{
   e.preventDefault()
   if(button.disabled)return
   if(code.value.replace(/\s/g,'').length<10){note.textContent='Вставь код или напиши ход решения. Нужно хотя бы 10 символов без пробелов.';code.focus();return}
-  if(!field.value.trim()){note.textContent='Теперь впиши ответ.';field.focus();return}
-  const p=player,data={task:id,answer:field.value.trim(),code:code.value}
+  const answer=answers.read()
+  if(answer===null)return
+  const p=player,data={task:id,answer,code:code.value}
   button.disabled=true;note.textContent='Проверяю…'
   const reviewButton=$('#openSolution')
   if(reviewButton)reviewButton.disabled=true
@@ -523,15 +519,16 @@ function render(won=false){
   magic.snowball($('.card'))
   if(p.reviews){
    if(state.help[i]&&!$('#openSolution'))retryOptions(i)
-   note.textContent=state.help[i]?'Пока не сходится. Можешь исправить ответ или посмотреть разбор.':'Ответ пока не сошёлся. Попробуй ещё раз.'
-   field.select()
+   note.textContent=spec?'Пока не сходится. Проверь числа и их порядок.':
+    state.help[i]?'Пока не сходится. Можешь исправить ответ или посмотреть разбор.':'Ответ пока не сошёлся. Попробуй ещё раз.'
+   answers.select()
    return
   }
   if(r.misses>=3&&!$('#openSolution')){
    note.insertAdjacentHTML('afterend','<button class="link" id="openSolution">Посмотреть разбор</button>');$('#openSolution').onclick=()=>openSolution(i)
   }
   note.textContent=r.misses===1?'Не сходится. Пересчитай.':r.misses===2?'Опять мимо. Перечитай условие.':'Снова мимо. Можно открыть разбор и сравнить со своим решением.'
-  field.select()
+  answers.select()
  }
 }
 let saved=null
@@ -583,7 +580,8 @@ teacher.start=async()=>{
   const form=$('#check'),id=player.set[state.current]
   if(act==='answer'||act==='solve'){
    if(!form)return
-   form.querySelector('input').value=String(teacher.keys[id].answer).replace(/\s+/g,' ');if(!$('#code').value)$('#code').value=cheat
+   form.answers.fill(teacher.keys[id].answer)
+   if(!$('#code').value){$('#code').value=cheat;$('#code').oninput()}
    if(act==='solve')form.requestSubmit()
   }
   if(act==='reach'){
@@ -609,7 +607,11 @@ teacher.start=async()=>{
  if(!selected.set.every(id=>teacher.keys[id])){
   bar.querySelector('b').textContent='Демо без ключей'
   bar.querySelector('[data-t="answer"]').hidden=true
-  for(const id of selected.set)teacher.keys[id]={answer:'демонстрация',solution:[{text:'Разбор появится после согласования.'}]}
+  for(const id of selected.set){
+   const spec=bank[id][5]
+   const answer=spec?answerFields.encode(spec,answerFields.restore(spec,'').fill('1')):'демонстрация'
+   teacher.keys[id]={answer,solution:[{text:'Разбор появится после согласования.'}]}
+  }
  }
  const preview={name:'Проверка',first:'Учитель',group,goal,sid:'test',reviews:true,simulate:true}
  enter(makePlayer(preview,selected.key))

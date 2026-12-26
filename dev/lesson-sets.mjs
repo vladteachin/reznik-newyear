@@ -9,15 +9,24 @@ export function appendLessons(sets,keys,{bank,order,rows}){
   if(!Array.isArray(tasks)||tasks.length===0)throw Error('Нет заданий у варианта '+variant)
   const key='lesson-'+variant,set=[]
   for(const [pos,t] of tasks.entries()){
-   const {id,num,title,html,files=[],hint='Ответ'}=t
+   const {id,num,title,html,files=[],hint='Ответ',fields}=t
    if(typeof id!=='string'||!/^[-a-z0-9_]{1,40}$/.test(id)||!id.startsWith(key+'-')||Object.hasOwn(bank,id))throw Error('Проверь идентификатор задачи '+id)
-   if(Object.keys(t).some(k=>!['id','num','title','html','files','hint'].includes(k)))throw Error('Лишнее поле в условии '+id)
+   if(Object.keys(t).some(k=>!['id','num','title','html','files','hint','fields'].includes(k)))throw Error('Лишнее поле в условии '+id)
    if(!num||!title||!html||!Array.isArray(files))throw Error('Неполное условие '+id)
    const record=keys===null?{answer:'1',solution:[{text:'Проверка интерфейса без закрытых материалов.'},{code:'print("example-only")'}]}:keys[id]
    if(!String(record?.answer??'').trim()||!Array.isArray(record?.solution)||
       !record.solution.some(p=>p?.code?.trim()||p?.text?.trim()))throw Error('Нет ответа или разбора для '+id)
    const label=String(num)
    bank[id]=[label,title,html,files,hint]
+   if(fields!==undefined){
+    const text=v=>typeof v==='string'&&v.trim().length>0
+    const pair=Array.isArray(fields?.columns)&&fields.columns.length===2&&fields.columns.every(text)
+    const keys=pair?['columns','rows']:['list','size']
+    const size=pair?fields.rows:fields?.size
+    if((!pair&&!text(fields?.list))||Object.keys(fields).some(k=>!keys.includes(k))||
+       (size!==undefined&&(!Number.isInteger(size)||size<1||size>40)))throw Error('Проверь поля ответа '+id)
+    bank[id].push(fields)
+   }
    rows.push({id,level:key,pos,num:label,title,answer:String(record.answer),solution:record.solution})
    set.push(id)
   }

@@ -447,3 +447,65 @@ test('группы 7 и 8 получают общую часть, отдельн
   }
  }finally{await db.close()}
 })
+
+test('Поля соответствуют варианту, ссылки на группы и ответы не смешиваются',()=>{
+ const groups=JSON.parse(read('lesson-sets.json'))
+ const {bank}=runInNewContext(read('../tasks.js')+'\n;({bank})')
+ const {encode,restore,parsePaste}=runInNewContext(read('../answer-fields.js')+'\n;answerFields')
+ for(const {tasks,variant} of groups){
+  const formats=tasks.filter(t=>t.fields)
+  assert.deepEqual(formats.map(t=>+t.num),variant===1?[17,18,20,25,26,27]:[3,5,9,10])
+  for(const {id,fields} of formats){
+   assert.equal(JSON.stringify(bank[id][5]),JSON.stringify(fields))
+   const size=fields.columns?2*(fields.rows||1):fields.size||7
+   const values=Array.from({length:size},(_,i)=>String(i-2))
+   const expected=fields.rows?'-2 -1\n0 1\n2 3\n4 5\n6 7':fields.list?'['+values.join(', ')+']':'-2 -1'
+   assert.equal(encode(fields,values),expected)
+   for(const v of [expected,values.join('\t'),values.join(' ; ')]){
+    assert.deepEqual([...restore(fields,v)],values)
+    assert.deepEqual([...parsePaste(fields,v,1).parts],values)
+   }
+   const partial=values.slice()
+   partial[0]=''
+   assert.deepEqual([...restore(fields,partial)],partial)
+   assert.ok(parsePaste(fields,'1.2 xxx',0).error)
+   if(fields.size||fields.columns)assert.ok(parsePaste(fields,values.join(' ')+' 10',0).error)
+   if(fields.rows){
+    assert.equal(parsePaste(fields,'44\t18',7).offset,6)
+    assert.equal(parsePaste(fields,expected,9).offset,0)
+   }
+  }
+ }
+ const bad=[{variant:1,tasks:[{...groups[0].tasks[0],fields:{columns:['a','b'],answer:'example'}}]}]
+ assert.throws(()=>appendLessons(bad,null,{bank:{},order:[],rows:[]}),/Проверь поля/)
+})
+
+test('Одна таблица, пара или список записываются как одна попытка. Порядок чисел важен',async()=>{
+ const groups=JSON.parse(read('lesson-sets.json'))
+ const {encode}=runInNewContext(read('../answer-fields.js')+'\n;answerFields')
+ const {teacher}=runInNewContext(read('../data.js')+'\n;({teacher})')
+ const secret=randomUUID(),db=new PGlite()
+ const run=async(sql,params)=>(await db.query(sql,params)).rows[0]?.r
+ try{
+  await db.exec(read('schema.sql'))
+  await run("insert into ny_config values('server',$1)",[createHash('sha256').update(secret).digest('hex')])
+  for(const {variant,tasks} of groups){
+   for(const {id,num,fields} of tasks.filter(t=>t.fields)){
+    const parts=Array.from({length:fields.rows?10:fields.size||2},(_,i)=>String(31+i))
+    const expected=fields.list?'['+parts.join(',')+']':parts.join(' ')
+    const sid=randomUUID()
+    await run("insert into ny_tasks(id,level,pos,num,title,answer) values($1,$2,$3,$4,'Пример',$5)",[id,'lesson-'+variant,+num,num,expected])
+    await run("select ny_hello($1,$2,'Проверка Макета',$3)",[secret,sid,String(variant)])
+    teacher.keys={[id]:{answer:expected}}
+    for(const ok of [false,true]){
+     const answer=encode(fields,ok?parts:parts.slice().reverse())
+     assert.equal(teacher.reply('check',{task:id,answer}).ok,ok)
+     assert.equal((await run("select ny_check($1,$2,$3,$4,'print(123456)') r",[secret,sid,id,answer])).ok,ok)
+    }
+    const rows=await run('select ny_admin_code($1,$2,$3) r',[secret,sid,id])
+    assert.equal(rows.length,2)
+    assert.equal(rows[0].answer,encode(fields,parts))
+   }
+  }
+ }finally{await db.close()}
+})

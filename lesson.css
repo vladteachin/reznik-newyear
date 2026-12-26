@@ -184,3 +184,81 @@
 @media(max-width:799px) and (max-height:520px){
  .playing:not(.editing):not(.celebrating):not(.advent){--picture:23dvh}
 }
+
+/* Составной ответ остаётся одной попыткой. Подписи видны и после заполнения. */
+#game #check:is(.pair,.matrix,.list){
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;
+ column-gap:12px;row-gap:0
+}
+#game #check:is(.pair,.list)>:is(label,textarea){grid-column:1/-1}
+#game #check:not(.single) .answer{align-items:center;margin:0}
+#game #check .answer-parts{min-width:0;margin-top:var(--space,12px);color:#e1ebff;font-size:14px;font-weight:550;line-height:1.28}
+#game #check .answer-parts input{
+ display:block;height:clamp(40px,6dvh,55px);min-height:36px;border-radius:11px;
+ font-size:16px;font-weight:450;font-variant-numeric:tabular-nums;padding-inline:10px;
+ background:#081a31
+}
+#game #check .answer-parts input:focus{border-color:var(--gold);background:#102848}
+#game #check .answer-parts input[aria-invalid=true]{border-color:#ffab9d}
+#game .pair .answer-parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:10px}
+#game #check .answer-parts label{font-size:clamp(13px,1vw,15px);margin:0;min-width:0}
+#game .pair .answer-parts input{margin-top:5px}
+#game .answer-parts table{width:100%;table-layout:fixed;border-spacing:5px 4px;margin-block:-4px}
+#game .answer-parts :is(td,th){border:0;padding:0}
+#game .answer-parts th{font-weight:550;font-size:13px;text-align:center;vertical-align:bottom;padding-bottom:2px}
+#game .answer-parts th:first-child{width:18px;color:var(--gold);vertical-align:middle;padding:0}
+#game #check .answer-parts td input{
+ height:clamp(30px,4.6dvh,44px);min-height:0;padding-inline:4px;
+ text-align:center;border-radius:8px;font-size:clamp(14px,1.22vw,17px)
+}
+#game .list-head{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:14px}
+#game .list-head button{width:31px;height:29px;display:grid;place-items:center;border:1px solid #90bae16b;border-radius:8px;color:var(--gold);font-size:19px}
+#game .list-head button:disabled{opacity:.42;cursor:default}
+#game .list-head button:first-child{margin-left:auto}
+#game .number-list{display:flex;align-items:center;gap:6px}
+#game .number-list:before,#game .number-list:after{font:400 27px/1 monospace;color:var(--gold)}
+#game .number-list:before{content:'['}
+#game .number-list:after{content:']'}
+#game .number-list>div{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:6px}
+#game #check .number-list input{padding-inline:3px;text-align:center}
+@media(min-width:800px){
+ #game #check.matrix{grid-template-columns:minmax(0,1fr) minmax(244px,57%);grid-template-rows:auto minmax(0,1fr) auto;align-items:stretch}
+ #game #check.matrix>label,#game #check.matrix>#code,#game #check.matrix>.answer{grid-column:1;min-width:0}
+ #game #check.matrix>.answer-parts{grid-column:2;grid-row:1/4;align-self:start;margin-top:0}
+ #game .card #check.matrix #code{height:100%;resize:none;min-height:0;max-height:none;flex:none}
+ #game .card:not(.reading):has(.matrix) .task-text{min-height:48px}
+ #game #check.matrix .answer{margin-top:var(--space)}
+ #game #check.matrix .answer button.primary{width:100%;padding-inline:5px}
+}
+@media(min-width:800px) and (max-width:1060px){
+ #game #check:is(.pair,.list,.matrix){column-gap:7px}
+ #game #check.matrix{grid-template-columns:minmax(0,1fr) minmax(228px,60%)}
+ #game #check.matrix>label{font-size:13px}
+ #game #check.matrix #code{padding:7px;font-size:13px}
+ #game .answer-parts table{border-spacing:3px 4px}
+ #game .answer-parts th{font-size:12px}
+ #game .answer-parts th:first-child{width:13px}
+ #game #check .answer-parts td input{padding-inline:2px}
+ #game .pair .answer-parts{gap:7px}
+}
+@media(min-width:800px) and (max-height:640px){
+ #game #check:is(.pair,.list) .answer-parts input{height:36px}
+ #game #check .answer-parts td input{height:27px}
+}
+@media(max-width:799px){
+ #game #check:is(.pair,.list,.matrix){display:block}
+ #game #check:not(.single) .answer{margin:12px 0 0}
+ #game #check:not(.single) .primary{width:100%;min-height:44px}
+ #game #check .answer-parts td input{height:40px;font-size:16px}
+ #game .answer-parts table{border-spacing:4px 6px}
+ #game #check .answer-parts input{height:44px}
+}
+
+@media(min-width:800px) and (max-height:700px){
+ #game .card:has(.matrix) .bad{margin-top:5px;font-size:13px}
+ #game .card:has(.matrix) .try-options{margin-top:5px}
+ #game .card:has(.matrix) .try-options :is(button,#openSolution){padding-block:5px;min-height:32px}
+ #game #check.matrix .answer-parts td input{height:clamp(25px,4.35dvh,30px)}
+ #game #check.matrix .answer-parts th{font-size:12px}
+ #game .card:has(.matrix) .task-heading{margin-bottom:5px}
+}
