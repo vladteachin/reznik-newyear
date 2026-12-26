@@ -334,7 +334,7 @@ function draw(){
  $('#tables').innerHTML=levels.length?levels.filter(l=>!$('#level').value||l.key===$('#level').value).map(l=>{
   const tasks=data.tasks.filter(t=>t.level===l.key),rows=list.filter(s=>mine(s,l))
   return '<h2>'+esc(l.title)+'</h2><div class="table"><table><thead><tr><th>Ученик</th><th>Группа</th>'+tasks.map(t=>'<th title="'+esc(t.title)+', ответ '+esc(t.answer)+'">№'+esc(t.num)+'</th>').join('')+'<th>Звёзды</th></tr></thead><tbody>'+
-   (rows.map(s=>'<tr><td>'+esc(s.name)+'<small class="'+(online(s)?'on':'')+'">'+(online(s)?'в игре':'был '+new Date(s.seen).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+'</small></td><td>'+esc(s.group)+'</td>'+
+   (rows.map(s=>'<tr><td>'+esc(s.name)+'<small class="'+(online(s)?'on':'')+'">'+(online(s)?'в игре':new Date(s.seen).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+'</small></td><td>'+esc(s.group)+'</td>'+
     tasks.map(t=>{const r=s.tasks[t.id],now=online(s)&&s.task===t.id?' now':''
      return '<td>'+(r?'<button data-sid="'+s.sid+'" data-task="'+esc(t.id)+'" title="'+(r.revealed?'Открыто решение, 0 звёзд':'Последний ответ '+esc(r.last))+'" class="'+(r.revealed?'reviewed':r.ok?'ok':'err')+now+'">'+(r.revealed?'Разбор':r.tries)+'</button>':'<i class="'+now+'">–</i>')+'</td>'}).join('')+
     '<td>'+String(tasks.reduce((n,t)=>n+starsOf(s.tasks[t.id]),0)).replace('.',',')+'<small>решено '+tasks.filter(t=>s.tasks[t.id]?.ok).length+' из '+tasks.length+'</small></td></tr>').join('')||'<tr><td colspan="'+(tasks.length+3)+'">Пока никого</td></tr>')+'</tbody></table></div>'
@@ -350,7 +350,7 @@ document.querySelector('main').onclick=async e=>{
  $('#tries').innerHTML='<h2>'+esc(name)+'</h2><p>'+esc(title(task))+'</p><p id="wait">Загружаю…</p>';$('#work').showModal()
  try{
   const r=await fetch('api/admin?code='+sid+'&task='+encodeURIComponent(task));if(!r.ok)throw 0
-  $('#wait').outerHTML=(await r.json()).map(a=>'<p><b>'+esc(a.answer)+'</b> '+(a.ok?'верно':'мимо')+', '+new Date(a.at).toLocaleString('ru')+'</p><pre>'+esc(a.code)+'</pre>').join('')
+  $('#wait').outerHTML=(await r.json()).map(a=>'<p><b>'+esc(a.answer)+'</b> '+(a.ok?'верно':'неверно')+', '+new Date(a.at).toLocaleString('ru')+'</p><pre>'+esc(a.code)+'</pre>').join('')
  }catch{$('#wait').textContent='Не загрузилось, попробуй ещё раз.'}
 }
 // При наведении виден код последней попытки, по клику открываются все.
@@ -367,7 +367,7 @@ document.querySelector('main').addEventListener('pointerover',e=>{
   try{
    const r=await fetch('api/admin?code='+sid+'&task='+encodeURIComponent(task));if(!r.ok)return
    const [last]=await r.json();if(!last||key!==peekKey)return
-   const box=$('#peek');box.innerHTML='<b>'+esc(last.answer)+'</b> '+(last.ok?'верно':'мимо')+'<pre>'+esc(last.code)+'</pre>'
+   const box=$('#peek');box.innerHTML='<b>'+esc(last.answer)+'</b> '+(last.ok?'верно':'неверно')+'<pre>'+esc(last.code)+'</pre>'
    box.hidden=false
    box.style.left=Math.max(8,Math.min(x+14,innerWidth-box.offsetWidth-8))+'px'
    box.style.top=(y+18+box.offsetHeight>innerHeight?Math.max(8,y-box.offsetHeight-14):y+18)+'px'
