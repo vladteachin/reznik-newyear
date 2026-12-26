@@ -366,7 +366,7 @@ document.querySelector('main').onclick=async e=>{
  $('#tries').innerHTML='<h2>'+esc(name)+'</h2><p>'+esc(title(task))+'</p><p id="wait">Загружаю…</p>';$('#work').showModal()
  try{
   const r=await fetch('api/admin?code='+sid+'&task='+encodeURIComponent(task));if(!r.ok)throw 0
-  $('#wait').outerHTML=(await r.json()).map(a=>'<p><b>'+esc(a.answer)+'</b> '+(a.ok?'верно':'неверно')+', '+new Date(a.at).toLocaleString('ru')+'</p><pre>'+esc(a.code)+'</pre>').join('')
+  $('#wait').outerHTML=(await r.json()).map(a=>'<p><b>'+esc(a.answer)+'</b> '+(a.ok?'верно':'неверно')+', '+new Date(a.at).toLocaleString('ru')+'</p>'+(a.code.trim()?'<pre>'+esc(a.code)+'</pre>':'<p>Без кода</p>')).join('')
  }catch{$('#wait').textContent='Не загрузилось, попробуй ещё раз.'}
 }
 // При наведении виден код последней попытки, по клику открываются все.
@@ -383,7 +383,7 @@ document.querySelector('main').addEventListener('pointerover',e=>{
   try{
    const r=await fetch('api/admin?code='+sid+'&task='+encodeURIComponent(task));if(!r.ok)return
    const [last]=await r.json();if(!last||key!==peekKey)return
-   const box=$('#peek');box.innerHTML='<b>'+esc(last.answer)+'</b> '+(last.ok?'верно':'неверно')+'<pre>'+esc(last.code)+'</pre>'
+   const box=$('#peek');box.innerHTML='<b>'+esc(last.answer)+'</b> '+(last.ok?'верно':'неверно')+(last.code.trim()?'<pre>'+esc(last.code)+'</pre>':' · без кода')
    box.hidden=false
    box.style.left=Math.max(8,Math.min(x+14,innerWidth-box.offsetWidth-8))+'px'
    box.style.top=(y+18+box.offsetHeight>innerHeight?Math.max(8,y-box.offsetHeight-14):y+18)+'px'
