@@ -152,6 +152,8 @@ module.exports = async function admin(req,res) {
     res.setHeader('Content-Type','application/json; charset=utf-8');
     try {
       const data=query.has('keys') ? await rpc('ny_admin_keys',{}) : query.has('data') ? await rpc('ny_admin',{}) : await rpc('ny_admin_code',{p_sid:query.get('code'),p_task:query.get('task')});
+      // Ставки со страницы рулетки. Если они не прочитались, аналитика всё равно открывается.
+      if(query.has('data')) data.bets=await rpc('ny_bet',{p_voter:null,p_choice:''}).catch(()=>null);
       return res.end(JSON.stringify(data));
     } catch(e) {
       console.error('ny admin',e.message);
@@ -265,7 +267,7 @@ dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border
 </style><link rel="stylesheet" href="clearing.css?v=46"></head>
 <body><header><a href="./" class="brand">REZNIK <b>EDUCATION</b></a><nav>GROVE_ACTION<a href="./?teacher&my">Мой вариант</a><a href="./?teacher&elka">Нарядить ёлку</a><a id="testLink" href="./?teacher">Проверить игру</a><form method="post" action="admin"><button name="action" value="logout" class="secondary">Выйти</button></form></nav></header>
 <main><div class="final-tools">
- <div><h1>Аналитика</h1><div id="total" role="status">Загружаю…</div><div class="roster-status">ROSTER_LABEL</div></div>
+ <div><h1>Аналитика</h1><div id="total" role="status">Загружаю…</div><div class="roster-status">ROSTER_LABEL</div><div id="bets" class="roster-status"></div></div>
  <div class="final-control">
   <button type="button" class="primary" disabled id="partyToggle" aria-describedby="partyStatus">Показать кнопку Нового года</button>
   <div id="partyStatus" role="status"></div>
@@ -429,6 +431,8 @@ async function load(){
   const r=await fetch('api/admin?data=1');if(r.status===401)return endSession()
   if(!r.ok)throw 0
   data=await r.json();draw()
+  const {yes=0,no=0}=data.bets||{},all=yes+no,share=n=>Math.round(n*100/all)+'% ('+n+')'
+  $('#bets').textContent=all?'Ставки, будет ли ЕГЭ 2027 самым сложным: да '+share(yes)+', нет '+share(no):''
  }catch{$('#total').className='lost';$('#total').textContent='Нет связи с базой. Пробую снова.'}
  setTimeout(load,3000)
 }

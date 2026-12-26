@@ -119,7 +119,11 @@ module.exports = async function game(req, res) {
   if (b?.a === 'bet') {
     if (typeof b.sid !== 'string' || !uuid.test(b.sid) || !['yes','no',''].includes(b.choice ?? '')) return send(400,{error:'request'});
     if (tooMany(req,'bet')) return send(429,{error:'slow'});
-    try { return send(200,await rpc('ny_bet',{p_voter:b.sid,p_choice:b.choice || ''})); }
+    try {
+      const {yes,no,mine} = await rpc('ny_bet',{p_voter:b.sid,p_choice:b.choice || ''});
+      // Ученику уходят только доли и только после своей ставки. Число голосов видит преподаватель.
+      return send(200,mine ? {choice:mine,percent:Math.round(yes*100/(yes+no))} : {choice:null});
+    }
     catch { return send(503,{error:'offline'}); }
   }
   // Старая вкладка не должна засчитывать архивные задания за новый урок.
