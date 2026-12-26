@@ -8,7 +8,7 @@ const studio=(()=>{
  const d=()=>state.decor
  const count=()=>availableToys()
  // Последняя задача по-прежнему даёт награду. Примерить её можно на шаг раньше.
- const fitting=()=>!preview&&!state.party&&!!player?.lesson&&stars(state)>=player.goal-1&&stars(state)<player.goal
+ const fitting=()=>!preview&&!allToys&&!state.party&&!!player?.lesson&&stars(state)>=player.goal-1&&stars(state)<player.goal
  const lockedTab=i=>rank()<unlock[i]&&!(i===4&&fitting())
  const target=i=>i===4&&player?.lesson?player.goal-1:unlock[i]===1?1:Math.ceil(unlock[i]*(player?.goal||state.solved.length)/7)
  const current=()=>d().items[index]
@@ -203,7 +203,7 @@ const studio=(()=>{
   game.querySelector('.tabs').before(tools)
   const btn=tools.querySelector('#decorate')
   if(won)btn.className='reward'
-  btn.onclick=()=>open(n)
+  btn.onclick=()=>open(n,allToys?1:rewardTab[n])
   tools.querySelector('#party').onclick=celebration
   tools.querySelector('#party').hidden=!(partyOpen||player.test)
   if(fitting())tools.querySelector('#chooseTop').onclick=()=>open(n,4)
