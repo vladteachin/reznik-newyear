@@ -10,7 +10,7 @@ S="ssh -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 -o StrictHostKeyC
 TO="$REGRU_USER@$REGRU_HOST"; DIR=www/reznikeducation.ru/newyear
 node -e "process.stdout.write(require('./api/_ip.js').token())" | $S "$TO" 'umask 077; cat > newyear-proxy.key'
 mkdir "$T/site"
-cp -R index.html ./*.css ./*.js inter.woff2 art files dev/hosting/.htaccess dev/hosting/api.php "$T/site/"
+cp -R ./*.html ./*.css ./*.js inter.woff2 art files dev/hosting/.htaccess dev/hosting/api.php "$T/site/"
 find "$T/site" -type d -exec chmod 755 {} +; find "$T/site" -type f -exec chmod 644 {} +
 # Новая версия собирается рядом и встаёт на место одной заменой папки.
 COPYFILE_DISABLE=1 tar -C "$T/site" -czf - . | $S "$TO" "set -e; rm -rf newyear-next newyear-old; mkdir newyear-next; tar -xzf - -C newyear-next; [ ! -d $DIR ] || mv $DIR newyear-old; mv newyear-next $DIR; chmod 755 $DIR; rm -rf newyear-old"

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Рулетка ЕГЭ · Reznik Education</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=48">
+<link rel="stylesheet" href="roulette.css?v=1">
+<script defer src="roulette.js?v=1"></script>
+</head><body>
+<div class="backdrop" aria-hidden="true"></div>
+<canvas id="snow" aria-hidden="true"></canvas>
+<header>
+ <a href="./" class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path id="ray" d="M20 20V2 M14 6L20 12 26 6 M16 15L20 19 24 15"/><use href="#ray" transform="rotate(60 20 20)"/><use href="#ray" transform="rotate(120 20 20)"/><use href="#ray" transform="rotate(180 20 20)"/><use href="#ray" transform="rotate(240 20 20)"/><use href="#ray" transform="rotate(300 20 20)"/></svg><span>REZNIK <b>EDUCATION</b></span></a>
+ <nav>
+  <button id="sound" class="round" aria-label="Включить звуки" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="waves" d="M16 10L21 15M21 10L16 15"/></svg></button>
+  <a href="./">Назад</a></nav>
+</header>
+<main>
+<div class="table"><div class="wheel" id="wheel">
+ <svg id="bowl" viewBox="-300 -300 600 600" aria-hidden="true"></svg>
+ <svg id="disc" viewBox="-300 -300 600 600" aria-hidden="true"></svg>
+ <svg id="ballLayer" viewBox="-300 -300 600 600" aria-hidden="true"><ellipse id="shade" rx="10" ry="9"/><circle id="ball" r="10.5" fill="url(#ivory)"/></svg>
+ <button id="hub" tabindex="-1" aria-hidden="true"></button>
+</div></div>
+<section class="side">
+ <h1>Рулетка ЕГЭ</h1>
+ <button class="primary" id="spin">Крутить</button>
+ <div id="result" aria-live="polite"></div>
+</section>
+</main>
+</body></html>
