@@ -175,13 +175,15 @@ const visitorName=()=>{const n=store.get('reznik.ny27.name')||'';return validNam
 student.value=visitorName()
 window.extraWins=()=>player?state.more.filter(Boolean).length:0
 const groupLabel=g=>'Группа '+g
+// Ученик без группы проходит адаптацию и получает её базовый набор, как в группе 7.
+const adaptation='7'
 const groupField=$('#group')
 const groupNumber=value=>/^(?:(?:группа|гр\.?)\s*)?[№#]?\s*0?([1-8])$/iu.exec((value||'').trim())?.[1]||''
 groupField.value=groupNumber(store.get('reznik.ny27.group'))
 function configureEntry(automatic){
  $('#manualGroup').hidden=automatic
  groupField.disabled=automatic
- $('#groupHelp').textContent=automatic?'Группу найдём по имени и фамилии.':'Если группы нет, выбери 7 или 8.'
+ $('#groupHelp').textContent=automatic?'Группу найдём по имени и фамилии.':'Без группы откроются задачи адаптации.'
 }
 // Загружаем только режим формы. Само имя отправляется один раз при входе.
 const entryMode=fetch('api/game?entry=1',{cache:'no-store',signal:AbortSignal.timeout(4500)})
@@ -198,13 +200,13 @@ const entryErrors={
  slow:'Много запросов. Подожди минуту и попробуй снова.',
  offline:'Не удалось войти. Проверь подключение и попробуй ещё раз.'
 }
-async function signIn(input,group,automatic=false){
+async function signIn(input,picked,automatic=false){
+ let group=picked||(automatic?'':adaptation)
  const button=$('#start'),warning=$('#warning')
  if(button.disabled)return
  clearEntryWarning()
  if(!validName(input)||!input.includes(' ')){warning.textContent=entryErrors.invalid;student.focus();return}
  if(!automatic){
-  if(!group){warning.textContent=entryErrors.need_group;groupField.focus();return}
   if(!lessonFor(variantFor(group))){showPending(group);return}
  }
  button.disabled=student.readOnly=groupField.disabled=true
@@ -216,11 +218,12 @@ async function signIn(input,group,automatic=false){
   const reviews=Array.isArray(result.revealed)&&Array.isArray(result.missed)
   const lesson=lessonFor(result.variant)
   if(!lesson||result.variant!==variantFor(group)){showPending(group);return}
-  const profile={...result,input,reviews}
+  const alone=!automatic&&!picked
+  const profile={...result,input,reviews,alone}
   const participant=makePlayer(profile,lesson.key)
   restore(participant,solved)
-  groupField.value=group
-  store.set('reznik.ny27.name',input);store.set('reznik.ny27.group',group)
+  groupField.value=alone?'':group
+  store.set('reznik.ny27.name',input);store.set('reznik.ny27.group',alone?'':group)
   enter(participant)
  }catch(e){
   if(e.message==='pending'){showPending(group);return}
@@ -419,7 +422,7 @@ function render(won=false){
    '<button class="primary">Проверить</button></div></form><div class="bad" id="checkNote" role="status"></div>'+(player.reviews?'':helpButton))
  const tabs='<div class="tabs'+(player.lesson?' assigned':'')+'">'+row(0,player.required)+'</div>'+
     (state.more.length?'<div class="tabs more"><span>Добавка</span>'+row(player.required,player.set.length)+'</div>':'')
- game.innerHTML='<div class="row"><strong>'+esc(player.name)+(player.group?'<small>'+esc(groupLabel(player.group))+'</small>':'')+'</strong><span class="links"><button class="link" id="openCalendar">Прогнозы на ЕГЭ</button><button class="link" id="leave">На главную</button></span></div><button hidden id="pendingTask" class="link"></button>'+progress+tabs+'<article class="card">'+body+'</article>'
+ game.innerHTML='<div class="row"><strong>'+esc(player.name)+(player.group?'<small>'+esc(player.alone?'Адаптация':groupLabel(player.group))+'</small>':'')+'</strong><span class="links"><button class="link" id="openCalendar">Прогнозы на ЕГЭ</button><button class="link" id="leave">На главную</button></span></div><button hidden id="pendingTask" class="link"></button>'+progress+tabs+'<article class="card">'+body+'</article>'
  addGroveLink('.links')
  studio.bind(won)
  $('#watchFireworks').onclick=watchFireworks
@@ -522,7 +525,7 @@ else if(previewMode==='finale'||previewMode==='entrance'){
 }else if(previewMode==='tree')studio.tryAll()
 else if(current&&!new URLSearchParams(location.search).has('teacher')){
  student.value=saved.name
- groupField.value=groupNumber(saved.group)
+ groupField.value=store.get('reznik.ny27.group')===''?'':groupNumber(saved.group)
  groupField.onchange()
  enterByName(saved.name)
 }
