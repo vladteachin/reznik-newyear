@@ -227,7 +227,7 @@ if(!calm.matches)requestAnimationFrame(function loop(now){draw(Math.min(.05,(now
 // Из задачи рулетка открывается в новой вкладке: «Назад» закрывает её, задача осталась в соседней.
 $('#back').onclick=e=>{if(window.opener){e.preventDefault();close()}}
 
-// Ставка: один голос с устройства, фишку можно передвинуть. Доли видны после своей ставки.
+// Ставка: один голос с устройства, фишку можно передвинуть. После неё видны доли, число голосов видит только преподаватель.
 const fields=[...document.querySelectorAll('[data-bet]')],betNote=$('#betNote')
 function voter(){
  const key='reznik.ny27.device'
@@ -245,19 +245,13 @@ async function bet(choice){
  if(!r.ok)throw Error(out.error)
  return out
 }
-function count(n){
- const a=n%10,b=n%100
- return n+' '+(a===1&&b!==11?'ставка':a>1&&a<5&&(b<11||b>14)?'ставки':'ставок')
-}
-function table({yes,no,mine}){
- if(!mine)return
- const total=yes+no,percent=Math.round(yes*100/total)
+function chosen({choice,percent}){
+ if(!choice)return
  fields.forEach(f=>{
-  const isYes=f.dataset.bet==='yes'
-  f.setAttribute('aria-pressed',String(f.dataset.bet===mine))
-  f.querySelector('.share').textContent=(isYes?percent:100-percent)+'%'
+  f.setAttribute('aria-pressed',String(f.dataset.bet===choice))
+  f.querySelector('.share').textContent=(f.dataset.bet==='yes'?percent:100-percent)+'%'
  })
- betNote.textContent='Всего '+count(total)
+ betNote.textContent='Ставка принята'
 }
 fields.forEach(f=>f.onclick=async()=>{
  if(betting)return
@@ -265,11 +259,11 @@ fields.forEach(f=>f.onclick=async()=>{
  const before=fields.map(x=>x.getAttribute('aria-pressed'))
  fields.forEach(x=>{x.setAttribute('aria-pressed',String(x===f));x.classList.toggle('thrown',x===f)})
  note(620,.06,.12);note(930,.05,.16,.07)
- try{table(await bet(f.dataset.bet))}
+ try{chosen(await bet(f.dataset.bet))}
  catch{
   fields.forEach((x,i)=>x.setAttribute('aria-pressed',before[i]))
   betNote.textContent='Ставка не дошла. Нажми ещё раз.'
  }
  betting=false
 })
-bet('').then(out=>{if(!betting)table(out)}).catch(()=>{})
+bet('').then(out=>{if(!betting)chosen(out)}).catch(()=>{})
