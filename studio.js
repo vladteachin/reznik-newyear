@@ -7,7 +7,10 @@ const studio=(()=>{
  let tab=0,index=0,drag=null,feedback='',backScroll=0,preview=false
  const d=()=>state.decor
  const count=()=>availableToys()
- const target=i=>unlock[i]===1?1:Math.ceil(unlock[i]*(player?.goal||state.solved.length)/7)
+ // Последняя задача по-прежнему даёт награду. Примерить её можно на шаг раньше.
+ const fitting=()=>!preview&&!!player?.lesson&&independent(state)===player.goal-1
+ const lockedTab=i=>rank()<unlock[i]&&!(i===4&&fitting())
+ const target=i=>i===4&&player?.lesson?player.goal-1:unlock[i]===1?1:Math.ceil(unlock[i]*(player?.goal||state.solved.length)/7)
  const current=()=>d().items[index]
  const label=()=>count()?d().items.slice(0,count()).filter(item=>item.at===null).length:0
  function button(action,value,content,name,selected=false,attrs=''){
@@ -55,7 +58,7 @@ const studio=(()=>{
  function sectionButtons(){
   const imgs=['<span class="beads" aria-hidden="true">✦✦✦</span>',picture(current()),icon(decor.snowTypes[d().snowType]),giftIcon(1),icon(decor.stars[d().star])]
   return group(sections.map((title,i)=>{
-   const locked=rank()<unlock[i]
+   const locked=lockedTab(i)
    const badge=locked?'<small>'+lock+' '+target(i)+'</small>':''
    return button('tab',i,imgs[i]+'<span>'+title+'</span>'+badge,title+(locked?' · нужно решить '+target(i):''),i===tab,locked?'class="waiting"':'')
   }).join(''),'categories')
@@ -84,8 +87,9 @@ const studio=(()=>{
    caption('Как развесить')+options('pattern',['Дугами','По спирали','Волнами'],l.pattern)
  }
  function content(){
-  if(rank()<unlock[tab]){
+  if(lockedTab(tab)){
    const hints=['Гирлянда зажжётся после первой самостоятельной задачи.','Первые игрушки получишь за первую самостоятельную задачу.','Чтобы появился снеговик, реши самостоятельно '+target(2)+' из '+state.solved.length+'.','Чтобы получить подарки, реши самостоятельно '+target(3)+' из '+state.solved.length+'.','Звезда появится после '+target(4)+' самостоятельных решений.']
+   if(tab===4&&player?.lesson)hints[4]='Выбор верхушки откроется за одно решение до цели. Сейчас нужно решить самостоятельно '+target(4)+' из '+state.solved.length+'.'
    return '<div class="locked">'+lock+'<h3>'+sections[tab]+'</h3><p>'+hints[tab]+'</p></div>'
   }
   if(tab===0)return lightsPanel()
@@ -95,10 +99,11 @@ const studio=(()=>{
    caption('Где поставить?')+options('side',decor.sides,d().snowAt)
   if(tab===3)return caption('Расставь подарки')+group(positions.map((name,i)=>
    button('swap',i,giftIcon(i)+'<span>'+name+'</span>',giftLabel(i),selectedGift===i,'data-drag="gift"')).join(''),'gift-row')
-  return caption('Верхушка <span>'+topper[d().star]+'</span>')+options('star',topper,d().star,i=>icon(decor.stars[i]))
+  return caption((fitting()?'Примерка верхушки':'Верхушка')+' <span>'+topper[d().star]+'</span>')+options('star',topper,d().star,i=>icon(decor.stars[i]))
  }
  function actions(){
-  if(rank()<unlock[tab])return ''
+  if(lockedTab(tab))return ''
+  if(tab===4&&fitting())return '<div class="advice">Выбор сохранён. Реши ещё одну задачу самостоятельно, и эта верхушка засияет на ёлке.</div>'
   const removable=(tab===1&&current().at!==null)||(tab===2&&d().snowAt!==null)
   const msg=['',current().at===null?'Нажми на плюс или перетащи игрушку на ёлку.':'Игрушку можно перевесить на свободный плюс.',
    '','Нажми на два подарка по очереди, и они поменяются местами.',''][tab]
@@ -127,10 +132,10 @@ const studio=(()=>{
   document.body.classList.add('playing')
   open(0)
  }
- function open(n){
+ function open(n,section=rewardTab[n]){
   selectedGift=null
   backScroll=scrollY
-  tab=rewardTab[n]
+  tab=section
   index=Math.max(0,d().items.slice(0,count()).findIndex(o=>o.at===null))
   document.body.classList.add('editing')
   game.hidden=true;panel.hidden=false;layer.hidden=false
@@ -145,32 +150,33 @@ const studio=(()=>{
   game.hidden=false
   if(document.body.classList.contains('celebrating'))celebrate(false,true)
   else {winter.show(rank(),d());refresh()}
-  document.querySelector('#decorate')?.focus({preventScroll:true})
+  const target=tab===4&&fitting()?'#chooseTop':'#decorate'
+  document.querySelector(target)?.focus({preventScroll:true})
   window.scrollTo(0,backScroll)
  }
  function refresh(){
   const btn=document.querySelector('#decorate')
   if(!btn)return
   const waiting=label()+Number(rank()>=5&&d().snowAt===null)
-  btn.innerHTML='Нарядить ёлку'+(waiting?'<strong>есть что повесить</strong>':'')
+  btn.innerHTML='Нарядить ёлку'+(waiting?'<strong aria-label="Доступно украшений '+waiting+'">'+waiting+'</strong>':'')
+  const choose=game.querySelector('#chooseTop')
+  if(choose){
+   choose.innerHTML=icon(decor.stars[d().star])+'Выбрать верхушку'
+   choose.title='Сейчас выбрана '+topper[d().star].toLowerCase()+'. Верхушка появится за следующее самостоятельное решение.'
+  }
  }
  function bind(won){
   const n=rank()
-  const btn=document.createElement('button')
-  btn.id='decorate';btn.type='button'
-  const card=game.querySelector('.card')
-  if(won){
-   btn.className='reward'
-   card.insertBefore(btn,card.querySelector('.primary'))
-   const next=card.querySelector('#next')
-   if(next&&n<7)next.textContent='Потом, давай дальше'
-  }
-  else game.querySelector('.tabs').before(btn)
-  btn.onclick=()=>{
-   open(n)
-   const next=card.querySelector('#next')
-   if(next&&n<7)next.textContent='Дальше'
-  }
+  const tools=document.createElement('div')
+  tools.className='tree-actions'
+  tools.innerHTML='<button id="decorate" type="button"></button>'+
+   (fitting()?'<button id="chooseTop" type="button"></button>':'')+
+   '<button type="button" id="watchFireworks" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v5m0 7v2M3 11h5m8 0h5M5 4l4 4m6 0 4-4M5 18l4-4m6 0 4 4m-7 1v3"/></svg>Посмотреть салют</button>'
+  game.querySelector('.tabs').before(tools)
+  const btn=tools.querySelector('#decorate')
+  if(won)btn.className='reward'
+  btn.onclick=()=>open(n)
+  if(fitting())tools.querySelector('#chooseTop').onclick=()=>open(n,4)
   refresh()
  }
  function targets(){
@@ -238,7 +244,7 @@ const studio=(()=>{
   }
   if(action==='close')return close()
   if(action==='tab'){selectedGift=null;tab=v;return draw()}
-  if(rank()<unlock[tab])return
+  if(lockedTab(tab))return
   if(action==='swap')return chooseGift(v)
   if(action==='fill'&&rank()>=6){
    decor.fill(state,count())
@@ -322,5 +328,5 @@ const studio=(()=>{
    if(drag)cancel();else close()
   }
  })
- return {bind,targets,tryAll,close,open}
+ return {bind,targets,tryAll,close,open,previewStar:()=>tab===4&&fitting()}
 })()

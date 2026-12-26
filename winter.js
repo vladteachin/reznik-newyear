@@ -65,12 +65,17 @@ const winter = (() => {
   }
   const bw=Math.max(w,h*1.45),bx=(w-bw)*(mobile ? .88 : .92)
   const hasSnow=level>=5&&look?.snowAt!=null
-  const maxWidth=w*(hasSnow ? (mobile ? .96 : .451) : mobile ? (editing ? .82 : .79) : playing ? .384 : .445)
-  const maxHeight=mobile ? h*.79 : h*.896-document.querySelector('header').offsetHeight+8
+  const maxWidth=w*(hasSnow ? (mobile ? .96 : .395) : mobile ? (editing ? .82 : .79) : playing ? .34 : .445)
+  // В игре холст и место под кнопками зависят от окна, а не от длины условия.
+  const header=document.querySelector('header').offsetHeight
+  const tools=playing&&!mobile&&!editing&&document.querySelector('.tree-actions')
+  const limit=tools&&tools.offsetHeight?tools.getBoundingClientRect().top-18:h
+  const base=mobile?h*.90:playing?Math.min(h*.826,h-94,limit/1.065):h*.896
+  const maxHeight=mobile ? h*.79 : playing?Math.max(1,Math.min(h*.695,base-header-8)):base-header+8
   scale=Math.min(maxWidth/(hasSnow?1720:1173),maxHeight/1380)
   const center=586+(hasSnow?(look.snowAt===0?-270:270):0)
-  x0=w*(mobile ? .5 : hasSnow ? .758 : playing ? .753 : .728)-center*scale
-  y0=h*(mobile ? .90 : .896)-1295*scale
+  x0=w*(mobile ? .5 : playing ? .767 : .728)-center*scale
+  y0=base-1295*scale
   if(!playing)scene.parentElement.style.setProperty('--forest-width',bw+'px')
   if(visits.layout({w,h,cx:x0+586*scale,s:scale,top:y0,bw,bx,snowAt:look?.snowAt,fps:Math.min(30,mode.fps)})||!playing){
    c.clearRect(0,0,w,h)
@@ -78,7 +83,7 @@ const winter = (() => {
    box(0,0,w,h,'#071730')
    if(images.village)c.drawImage(images.village,bx,0,bw,h)
   }
-  local(x0,y0,()=>{draw(level,look,moving,look&&state?.decor===look?availableToys():undefined);harvest()},scale)
+  local(x0,y0,()=>{draw(level,look,moving,look&&state?.decor===look?availableToys():undefined,editing&&studio.previewStar());harvest()},scale)
   moving=null
   if(editing&&updateTargets)studio.targets()
  }

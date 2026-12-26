@@ -16,6 +16,51 @@ const ping=(sid,task)=>post('ping',{level:'easy',task},sid)
 const start=(sid,task)=>post('startFinale',{task},sid)
 const data=async()=>await (await admin('/api/admin?data=1')).json()
 const command=()=>({method:'POST',headers:{'X-HNC-Action':'finales'},body:new URLSearchParams({action:'finales',confirm:'yes'})})
+
+test('Примерка открывается за одно решение до цели, сама верхушка только при достижении цели',()=>{
+ const studio=read('../studio.js')
+ for(const goal of [6,8,9,12,15]){
+  const context={player:{lesson:true,goal},document:{querySelector(){}}}
+  const lib=runInNewContext(read('../data.js')+'\nconst state=fresh(27,0);\n'+
+   studio.slice(studio.indexOf('const panel='),studio.indexOf('function button('))+
+   '\n;({state,fitting,lockedTab,rank,target,markDone,markReviewed})',context)
+  assert.equal(lib.target(4),goal-1)
+  lib.markReviewed(lib.state,0)
+  for(let n=0;n<=goal;n++){
+   if(n)lib.markDone(lib.state,n)
+   assert.equal(lib.fitting(),n===goal-1)
+   assert.equal(lib.lockedTab(4),n<goal-1)
+   assert.equal(lib.rank()===7,n===goal)
+  }
+ }
+})
+
+test('После первого финала переходим дальше, после повтора сохраняем номер задачи и прокрутку',()=>{
+ const src=read('../game.js'),task={scrollTop:425,scrollTo(x,y){this.scrollTop=y}}
+ let plays=0
+ const ctx={player:{},game:{querySelector:()=>true},$:q=>q==='.task-text'?task:null,
+  window:{scrollTo(){}},celebrate(){plays++},chime(){},persist(){},ping(){},setReading(){},
+  render(){task.scrollTop=0}}
+ const lib=runInNewContext(read('../data.js')+'\nconst state=fresh(12,0);\n'+
+  src.slice(src.indexOf('let replayPlace='),src.indexOf('function celebrate('))+
+  '\n;({state,watchFireworks,resumeLesson})',ctx)
+ lib.watchFireworks()
+ assert.equal(plays,0)
+ lib.state.finalSeen=true
+ lib.state.solved[0]=true
+ lib.resumeLesson()
+ assert.equal(lib.state.current,1)
+ for(const all of [false,true]){
+  if(all)lib.state.solved.fill(true)
+  const before=JSON.stringify(lib.state)
+  task.scrollTop=425
+  lib.watchFireworks()
+  lib.resumeLesson()
+  assert.equal(JSON.stringify(lib.state),before)
+  assert.equal(task.scrollTop,425)
+ }
+ assert.equal(plays,2)
+})
 const send=async()=>await (await admin('/api/admin',command())).json()
 test('проверка связи ничего не записывает, восемь групп получают свои варианты',async()=>{
  assert.deepEqual(await(await request('/api/game?ready=1')).json(),{ready:true})

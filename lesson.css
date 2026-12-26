@@ -1,0 +1,186 @@
+/* На экране задач высота пейзажа не зависит от объёма задания. */
+.tree-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px}
+#game .tree-actions button{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ margin:0;width:auto;min-height:44px;padding:10px 17px;border-radius:14px;
+ font-size:14px;font-weight:600;line-height:1.35;color:#f2f7ff;
+ border:1px solid #b2d8ff55;background:linear-gradient(140deg,#183759f5,#0b203ef5);
+ box-shadow:0 6px 24px #020f2a40
+}
+#game .tree-actions button:hover{background:#234666;border-color:#ffe2a3}
+#game .tree-actions #decorate{color:#ffe1a0;border-color:#ffdb8973}
+#game .tree-actions #chooseTop{color:#162537;background:linear-gradient(105deg,#ffedba,#ffcf78);border-color:#ffe4a3;padding-block:6px;--size:29px}
+#game .tree-actions #chooseTop:hover{background:#ffe5a7}
+#game .tree-actions #watchFireworks svg{width:20px;height:20px;color:var(--gold)}
+.tree-actions #decorate strong{display:grid;place-items:center;min-width:22px;min-height:22px;padding:2px 6px}
+@media(prefers-reduced-motion:no-preference){
+ .tree-actions .reward{animation:lit-button 1.6s ease-out}
+ @keyframes lit-button{30%{box-shadow:0 0 24px #ffbf5577;border-color:var(--gold)}}
+}
+.task-text{min-width:0;scrollbar-color:#6784a4 transparent;scrollbar-width:thin}
+.task-text:focus-visible{outline-offset:3px;border-radius:4px;outline-width:2px}
+#game .prompt>:last-child{margin-bottom:0}
+#game .files{margin-top:12px}
+#game .bad:empty{display:none}
+#rules{max-height:88dvh;overflow:auto}
+#expandTask{display:none}
+@media(min-width:800px){
+ body:not(.playing):not(.advent) header{padding-block:clamp(10px,2.25dvh,38px)}
+ body:not(.playing):not(.advent) main{padding-block:0 3dvh}
+ #home h1{font-size:clamp(50px,min(7.7vw,10.6dvh),138px);margin:0 0 2dvh}
+ #login{margin-top:clamp(12px,2.5dvh,42px)}
+}
+@media(min-width:800px) and (max-height:810px){
+ #home .lead{font-size:clamp(15px,1.4vw,18px)}
+ #home label{margin-bottom:5px}
+ #login .second,#home #start{margin-top:10px}
+ #home #groupHelp{margin-top:6px}
+ #home :is(input,select,#start){height:clamp(40px,6.6dvh,53px);min-height:0}
+ #home #toCalendar{margin-top:12px}
+ #toCalendar img{width:46px;height:46px}
+}
+@media(min-width:800px) and (max-height:655px){
+ #home h1{font-size:min(6.6vw,9dvh);margin-bottom:8px}
+ body:not(.playing):not(.advent) header{padding-block:8px}
+ #home #login{margin-top:10px}
+ #home #start{padding:7px}
+ #home #toCalendar{margin-top:8px}
+}
+@media(min-width:800px){
+ body.playing:not(.advent){
+  --gutter:clamp(22px,4vw,86px);
+  --space:clamp(8px,1.42vh,18px);
+  height:100vh;height:100dvh;min-height:0;overflow:hidden
+ }
+ .playing:not(.advent) .land{position:fixed;inset:0;height:100%}
+ .playing:not(.advent) header{width:calc(100% - 2*var(--gutter));max-width:none;flex:none;padding:clamp(9px,1.75vh,23px) 0}
+ .playing:not(.advent) main{
+  flex:1 1 0;min-height:0;width:100%;margin:0;max-width:none;
+  padding:0 var(--gutter) clamp(14px,2.7vh,38px)
+ }
+ .playing:not(.advent) :is(#studio,#game){max-height:100%;overflow:auto;scrollbar-width:thin;scrollbar-color:#6681a1 transparent}
+ .playing:not(.advent):not(.celebrating) #game:has(>.card){
+  display:flex;flex-direction:column;width:49.5vw;max-width:920px;height:100%;
+  gap:var(--space);padding:3px;scroll-padding-block:3px
+ }
+ #game:has(>.card)>.row{font-size:clamp(13px,1.1vw,16px);gap:4px 12px;line-height:1.38}
+ #game>.row strong{min-width:0;overflow-wrap:anywhere}
+ #game>.row strong small{display:inline-block;font-size:13px;border-left:1px solid var(--line);margin-left:10px;padding-left:10px}
+ #game>.row .links{font-size:clamp(12px,1.04vw,15px);gap:clamp(9px,1.2vw,20px)}
+ #game #pendingTask{margin:0;line-height:1.3}
+ #game .lesson-progress{margin:0;font-size:clamp(13px,1.04vw,15px)}
+ #game .lesson-progress progress{margin-top:5px;height:4px}
+ #game .tree-actions{position:fixed;z-index:2;bottom:clamp(17px,4.2dvh,60px);left:76.7%;transform:translateX(-50%);width:44vw}
+ #game .tabs.assigned,#game .tabs.more{gap:clamp(4px,.6vh,8px);margin:0}
+ #game .tabs.assigned button,#game .tabs.more button{height:clamp(28px,4.25vh,40px);font-size:clamp(13px,1.05vw,16px)}
+ #game .tabs button.reviewed:after{bottom:2px}
+ #game .tabs.assigned:has(button:nth-child(10)):not(:has(button:nth-child(17))){grid-template-columns:repeat(8,minmax(0,1fr))}
+ #game .tabs.assigned:has(button:nth-child(10)):not(:has(button:nth-child(13))){grid-template-columns:repeat(6,minmax(0,1fr))}
+ #game .card{
+  flex:1 1 0;min-height:220px;min-width:0;display:flex;flex-direction:column;
+  overflow:auto;scrollbar-width:thin;scrollbar-color:#6784a4 transparent;
+  padding:clamp(15px,2.5vh,29px) clamp(16px,1.8vw,32px);border-radius:20px
+ }
+ #game .card>*{flex:none}
+ #game .task-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:var(--space)}
+ #game .card h2{margin:0;font-size:clamp(24px,min(2.36vw,4.1vh),38px);text-wrap:balance}
+ #expandTask{display:inline-flex;align-items:center;gap:6px;padding:4px 0 4px 6px;font-size:13px;flex:none;color:#c6def7}
+ #expandTask:hover{color:var(--gold)}
+ #expandTask svg{width:16px;height:16px}
+ #expandTask[aria-expanded=true] svg{transform:rotate(90deg)}
+ #game:has(.reading)>.tabs,#game .card.reading>:not(.task-heading,.task-text){display:none!important}
+ #game .card.reading .task-text{flex:1 1 0;overflow:auto}
+ #game .card .task-text{
+  flex:1 1 auto;min-height:72px;overflow:auto;overscroll-behavior:contain;
+  margin-right:-9px;padding-right:10px
+ }
+ #game .prompt,#game .prompt p{font-size:clamp(15px,min(1.3vw,2.22vh),18px);line-height:1.5}
+ #game .prompt p{margin-bottom:8px}
+ #game .prompt .entry-sample{margin:5px 0 10px;padding:8px 11px;font-size:14px}
+ #game .card .files a{font-size:14px;padding:5px 12px}
+ #game .card :is(#check,.good,.review-note){margin:var(--space) 0 0;padding-top:var(--space);border-top:1px solid var(--line)}
+ #game .card #check label{margin-bottom:6px;font-size:14px}
+ #game #code{
+  height:clamp(66px,11.8dvh,162px);min-height:54px;max-height:min(28dvh,260px);
+  padding:9px 12px;line-height:1.43;border-radius:11px
+ }
+ #game .answer{margin-top:var(--space)}
+ #game .answer input,#game .primary{height:clamp(40px,6dvh,55px);min-height:40px;padding-block:7px;font-size:16px;border-radius:11px}
+ #game .bad,#game .good,#game .review-note{font-size:clamp(14px,1.12vw,16px);line-height:1.4}
+ #game .card :is(#next,.try-options),#game .card>#openSolution{margin-top:var(--space)}
+ #game .try-options{gap:7px}
+ #game .card .try-options :is(button,#openSolution),#game .card>#openSolution{font-size:14px;min-height:38px;justify-content:center;padding:7px 12px}
+ #game .card>#openSolution{align-self:stretch}
+ .playing.editing:not(.advent) #studio{width:49vw;padding:8px 6px;margin-block:auto}
+ .playing.editing:not(.advent) main,.playing.celebrating:not(.advent) main{display:flex}
+ .playing.celebrating:not(.editing):not(.advent) #game{width:38vw;margin-block:auto;padding:6px}
+ .playing.testing:not(.advent):not(.celebrating) main{padding-bottom:98px}
+ .playing.testing:not(.advent) #teacher{width:max-content}
+ .playing.testing:not(.advent) #game .tree-actions{bottom:108px}
+}
+@media(min-width:800px) and (max-width:1080px){
+ #expandTask span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #expandTask svg{width:20px;height:20px}
+ .playing:not(.advent) main{--gutter:2.7vw}
+ .playing:not(.advent):not(.celebrating) #game:has(>.card){width:51.5vw}
+ #game .tree-actions{gap:6px;width:44vw}
+ #game .tree-actions button{font-size:13px;gap:5px;padding-inline:10px}
+ #game .card .try-options :is(button,#openSolution){padding-inline:9px;font-size:13px}
+}
+@media(min-width:800px) and (max-height:795px){
+ .playing:not(.advent) header{padding-block:10px}
+ .playing:not(.advent) .round{width:36px;height:36px}
+ .playing:not(.advent) .brand svg{width:33px;height:33px}
+ #studio .categories{margin:12px 0 9px}
+ #studio .categories button{min-height:72px;gap:3px}
+ #studio .workbench{padding:12px 16px}
+ #studio .caption{margin-bottom:5px}
+ #studio .options+.caption{margin-top:9px}
+ #studio .advice{margin-top:10px;padding-top:6px;min-height:32px}
+ #studio .options.tray,#studio .options.tints{grid-template-columns:repeat(7,minmax(0,6.6vh));justify-content:space-between}
+ #studio .options.shapes{grid-template-columns:repeat(8,minmax(0,6.6vh));justify-content:space-between}
+ #studio .primary{min-height:42px}
+ #game .card:has(.try-options) #code{height:62px}
+}
+@media(min-width:800px) and (max-height:640px){
+ .playing:not(.advent) main{--space:6px;padding-bottom:9px}
+ .playing:not(.advent) header{padding-block:6px}
+ #game .card{padding-block:12px}
+ #game .tabs.assigned button{height:26px}
+ #game .card h2{font-size:23px}
+ #game #code{height:56px}
+ #game .card:has(.try-options) #code{height:55px}
+ #game .answer input,#game .primary{height:36px;min-height:36px}
+}
+/* При низком окне все элементы карточки прокручиваются вместе. */
+@media(min-width:800px) and (max-height:549px){
+ #game .card:not(.reading) .task-text{flex:none;overflow:visible}
+ #game .tree-actions{bottom:12px}
+}
+/* В узком окне ёлка остаётся над заданием, а прокручивается только рабочая часть. */
+@media(max-width:799px){
+ .playing:not(.editing):not(.celebrating):not(.advent){
+  --picture:clamp(150px,min(46vw,27dvh),285px);
+  min-height:0;height:100dvh;overflow:hidden
+ }
+ .playing:not(.editing):not(.celebrating):not(.advent) header{padding-block:8px}
+ .playing:not(.editing):not(.celebrating):not(.advent) .land{top:43px;height:var(--picture)}
+ .playing:not(.editing):not(.celebrating):not(.advent) main{
+  flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin:calc(var(--picture) - 8px) auto 0;
+  width:100%;padding:0 4% 18px;scrollbar-width:thin
+ }
+ #game .tree-actions{position:sticky;top:0;z-index:1;margin-top:8px;padding:4px 0;gap:6px;background:#071730}
+ #game .tree-actions button{font-size:13px;min-height:37px;padding:7px 10px;gap:5px;border-radius:11px}
+ #game .tree-actions #chooseTop{--size:23px}
+ #game .tree-actions #watchFireworks svg{width:16px;height:16px}
+ #game #code{min-height:74px;height:105px}
+ #game .card form{margin-top:14px}
+ #game .card h2{font-size:26px;margin:0 0 12px}
+ #game .tabs.assigned button{height:31px}
+ #game .tabs.assigned{margin:10px 0}
+ #game>.row{gap:6px 10px}
+ #game .lesson-progress{margin-top:6px}
+}
+@media(max-width:799px) and (max-height:520px){
+ .playing:not(.editing):not(.celebrating):not(.advent){--picture:23dvh}
+}

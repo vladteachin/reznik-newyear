@@ -65,6 +65,8 @@ function signalFor(p,reply){
  if(typeof reply?.pending==='string'&&p.set.includes(reply.pending)&&!state.finalSeen)p.pending=reply.pending
 }
 function showTarget(){
+ const replay=$('#watchFireworks')
+ if(replay)replay.hidden=!state.finalSeen
  const bar=$('#pendingTask')
  if(!bar||!player)return
  const i=player.set.indexOf(player.pending)
@@ -247,6 +249,29 @@ function addGroveLink(selector){
  button.onclick=()=>grove.openStudent(player,state)
  game.querySelector(selector).prepend(button)
 }
+// Повтор — только просмотр. Не запрашиваем второй финал и не переходим на другую задачу.
+let replayPlace=null
+function watchFireworks(){
+ if(!player||!state.finalSeen||player.finishing||game.hidden||!game.querySelector('.card')||$('#check .primary')?.disabled)return
+ const scroll=['main','#game','.card','.task-text','#code'].map(selector=>{
+  const el=$(selector)
+  return [selector,el?.scrollTop||0,el?.scrollLeft||0]
+ })
+ replayPlace={index:state.current,scroll,reading:!!game.querySelector('.card.reading')}
+ chime(7)
+ celebrate()
+}
+function resumeLesson(){
+ const back=replayPlace
+ const k=back?back.index:nextTask(state)
+ if(k>=0)state.current=k
+ persist();render();ping();window.scrollTo(0,0)
+ if(back){
+  if(back.reading)setReading(true)
+  for(const [selector,top,left] of back.scroll)$(selector)?.scrollTo(left,top)
+  $('#watchFireworks')?.focus({preventScroll:true})
+ }
+}
 // В примерке используется отдельное состояние без записи в профиль.
 function celebrate(preview=false,still=false){
  if(!preview)pauseTask()
@@ -296,7 +321,7 @@ function celebrate(preview=false,still=false){
  else{
   addGroveLink('.afterword')
   if($('#decorate'))$('#decorate').onclick=()=>studio.open(rank())
-  $('#review').onclick=()=>{const k=nextTask(state);if(k>=0)state.current=k;persist();render();ping();window.scrollTo(0,0)}
+  $('#review').onclick=resumeLesson
   $('#openCalendar').onclick=()=>calendar.open(()=>celebrate(false,true))
   if(player.reviews){
    $('#again').textContent='На главную'
@@ -356,7 +381,35 @@ function celebrate(preview=false,still=false){
  show(still)
  if(!still)$('#salutation').focus({preventScroll:true})
 }
+// Разворачиваем условие в той же колонке. Поля остаются в DOM со всем введённым текстом.
+function setReading(expanded){
+ const card=game.querySelector('.card'),btn=$('#expandTask')
+ if(!btn)return
+ card.classList.toggle('reading',expanded)
+ btn.hidden=false
+ btn.setAttribute('aria-expanded',String(expanded))
+ btn.querySelector('span').textContent=expanded?'Свернуть условие':'Развернуть условие'
+}
+const taskSizer=new ResizeObserver(()=>{
+ const text=$('#taskText'),btn=$('#expandTask')
+ if(!text||!btn||!text.clientHeight)return
+ btn.hidden=btn.getAttribute('aria-expanded')!=='true'&&text.scrollHeight<=text.clientHeight+1
+})
+function bindReading(){
+ const btn=$('#expandTask'),card=game.querySelector('.card')
+ taskSizer.disconnect()
+ taskSizer.observe($('#taskText'))
+ taskSizer.observe(card.querySelector('.prompt'))
+ btn.onclick=()=>setReading(!card.classList.contains('reading'))
+ card.onkeydown=e=>{
+  if(e.key==='Escape'&&card.classList.contains('reading')){
+   setReading(false)
+   btn.focus({preventScroll:true})
+  }
+ }
+}
 function render(won=false){
+ replayPlace=null
  document.body.classList.remove('celebrating')
  const n=score(state),i=state.current,done=isDone(state,i),review=isReviewed(state,i),more=i>=player.required
  const id=player.set[i],[,title,prompt,files,hint]=bank[id]
@@ -374,8 +427,11 @@ function render(won=false){
  const caption=count>=goal?'Все украшения открыты':(state.finalSeen?'Для всех украшений':'До финала')+' · '+count+' из '+goal
  const progress='<div class="lesson-progress"><div><strong>'+caption+'</strong><span>Решено '+count+' из '+player.required+'</span></div><progress aria-label="Награды за решения" max="'+goal+'" value="'+Math.min(goal,count)+'"></progress></div>'
  const visit=more?0:Math.min(7,1+Math.floor(6*count/Math.max(1,goal-1)))
- const body='<h2>'+esc(title)+'</h2><div class="prompt">'+prompt+'</div>'+
+ const body='<div class="task-heading"><h2>'+esc(title)+'</h2>'+
+  '<button type="button" id="expandTask" aria-expanded="false" aria-controls="taskText" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></svg><span>Развернуть условие</span></button></div>'+
+  '<div class="task-text" id="taskText" role="region" aria-label="Условие задания" tabindex="0"><div class="prompt">'+prompt+'</div>'+
   (files.length?'<p class="files">'+files.map(([name,url])=>'<a href="'+esc(url)+'" download="'+esc(name)+'">'+esc(name)+'</a>').join('')+'</p>':'')+
+  '</div>'+
   (done||review?'<div class="'+(review?'review-note':'good')+'" role="status">'+message+'</div><button id="next" class="primary">'+(ending?'К своей ёлке':'Дальше')+'</button>'+helpButton:
    '<form id="check" data-task="'+visit+'"><label for="code">Код или ход решения</label><textarea id="code" rows="7" maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Сюда можно добавить код к заданию"></textarea>'+
    '<div class="answer"><input aria-label="Ответ" placeholder="'+esc(hint)+'" maxlength="200" autocomplete="off"><button class="primary">Проверить</button></div></form><div class="bad" role="status"></div>'+(player.reviews?'':helpButton))
@@ -383,14 +439,18 @@ function render(won=false){
     (state.more.length?'<div class="tabs more"><span>Добавка</span>'+row(player.required,player.set.length)+'</div>':'')
  game.innerHTML='<div class="row"><strong>'+esc(player.name)+(player.group?'<small>'+esc(groupLabel(player.group))+'</small>':'')+'</strong><span class="links"><button class="link" id="openCalendar">Прогнозы на ЕГЭ</button><button class="link" id="leave">На главную</button></span></div><button hidden id="pendingTask" class="link"></button>'+progress+tabs+'<article class="card">'+body+'</article>'
  addGroveLink('.links')
- showTarget()
  studio.bind(won)
+ bindReading()
+ $('#watchFireworks').onclick=watchFireworks
+ showTarget()
+ $('main').scrollTop=game.scrollTop=0
  winter.show(rank(),state.decor)
  $('#leave').onclick=()=>player.test?location.assign('/admin'):leave()
  $('#openCalendar').onclick=()=>calendar.open(()=>render())
  if($('#openSolution'))$('#openSolution').onclick=()=>openSolution(i)
  game.querySelectorAll('[data-idx]').forEach(b=>b.onclick=()=>{state.current=Number(b.dataset.idx);persist();render();ping()})
  if(done||review){
+  if(won&&matchMedia('(max-width:799px)').matches)$('#next').scrollIntoView({block:'nearest'})
   $('#next').onclick=()=>{const k=nextTask(state);if(ending||k<0)return studio.open(rank());state.current=k;persist();render();ping()}
   return
  }
@@ -497,7 +557,7 @@ addEventListener('pagehide',()=>{if(player){state=read(player,state);persist(fal
 addEventListener('storage',e=>{
  if(!player||e.key!==key(player.id))return
  const s=read(player,state);decor.init(s)
- if(s.reviewed.join()!=state.reviewed.join()||s.solved.join()!=state.solved.join()||s.more.join()!=state.more.join()||s.tries.join()!=state.tries.join()||JSON.stringify(s.decor)!==JSON.stringify(state.decor)){
+ if(s.finalSeen!==state.finalSeen||s.reviewed.join()!=state.reviewed.join()||s.solved.join()!=state.solved.join()||s.more.join()!=state.more.join()||s.tries.join()!=state.tries.join()||JSON.stringify(s.decor)!==JSON.stringify(state.decor)){
   if(!$('#studio').hidden)studio.close()
   state=s
   if(!document.body.classList.contains('celebrating'))render()

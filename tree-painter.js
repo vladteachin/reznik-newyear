@@ -130,7 +130,7 @@ function createTreePainter(c,images,swing,onLamp){
    sprite(box.src,...decor.giftPlaces[i],box.filter)
   }
  }
- function decoratedTree(){
+ function decoratedTree(tryTop){
   if(level>=1&&look.lights)for(const curve of strings[look.pattern])garland(...curve)
   const placed=look.items.slice(0,allowance).filter(item=>item.at!==null)
   placed.forEach(item=>{
@@ -153,17 +153,17 @@ function createTreePainter(c,images,swing,onLamp){
    local(x,y,()=>{c.scale(1,.17);glow(0,0,390,'#081638c9')})
    sprite(name,x,y-height,height*extras[name][2]/extras[name][3])
   }
-  if(level>=7){
+  if(level>=7||tryTop){
    const hue=['#ffba29','#ff4844','#5dbbff','#c5f3ff'][look.star]
    glow(586,40,230,hue+'aa');glow(586,32,144,hue+'be')
    sprite(decor.stars[look.star],586,-85,233)
    glow(586,38,86,hue+'ab');spark(586,37,42,'#fffedb')
   }
  }
- function tree(){
+ function tree(tryTop){
   local(590,1290,()=>{c.scale(1,.125);glow(0,0,630,'#051131da');glow(0,0,395,'#111a35db')})
   if(images.tree)c.drawImage(images.tree,0,0)
-  if(look){decoratedTree();return}
+  if(look){decoratedTree(tryTop);return}
   if(level>=1){
    garland(404,216,753,165,73,5)
    garland(273,455,894,413,91,8)
@@ -181,9 +181,9 @@ function createTreePainter(c,images,swing,onLamp){
   }
  }
  return {icon,dot,glow,local,box,sprites,extras,
-  draw(n,design,selected=null,limit=decor.amount(n)){
+  draw(n,design,selected=null,limit=decor.amount(n),tryTop=false){
    allowance=limit
    level=n;look=design;moving=selected
-   tree()
+   tree(tryTop)
   }}
 }
