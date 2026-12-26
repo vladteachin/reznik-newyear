@@ -377,7 +377,7 @@ function render(won=false){
  const body='<h2>'+esc(title)+'</h2><div class="prompt">'+prompt+'</div>'+
   (files.length?'<p class="files">'+files.map(([name,url])=>'<a href="'+esc(url)+'" download="'+esc(name)+'">'+esc(name)+'</a>').join('')+'</p>':'')+
   (done||review?'<div class="'+(review?'review-note':'good')+'" role="status">'+message+'</div><button id="next" class="primary">'+(ending?'К своей ёлке':'Дальше')+'</button>'+helpButton:
-   '<form id="check" data-task="'+visit+'"><label for="code">Код или ход решения</label><textarea id="code" rows="7" maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Вставь код или опиши, как получил ответ"></textarea>'+
+   '<form id="check" data-task="'+visit+'"><label for="code">Код или ход решения</label><textarea id="code" rows="7" maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Сюда можно добавить код к заданию"></textarea>'+
    '<div class="answer"><input aria-label="Ответ" placeholder="'+esc(hint)+'" maxlength="200" autocomplete="off"><button class="primary">Проверить</button></div></form><div class="bad" role="status"></div>'+(player.reviews?'':helpButton))
  const tabs='<div class="tabs'+(player.lesson?' assigned':'')+'">'+row(0,player.required)+'</div>'+
     (state.more.length?'<div class="tabs more"><span>Добавка</span>'+row(player.required,player.set.length)+'</div>':'')
