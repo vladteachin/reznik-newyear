@@ -1,0 +1,43 @@
+.backdrop{position:fixed;inset:0;z-index:-2;background:linear-gradient(#06142cb8,#06142c94 55%,#06142cd9),url(art/village.webp) center 70%/cover}
+#snow{position:fixed;z-index:-1}
+header{padding-block:clamp(12px,2.4vh,30px)}
+main{
+ flex:1;width:88%;max-width:1320px;margin:0 auto;padding:0 0 3vh;
+ display:grid;grid-template-columns:auto minmax(320px,440px);align-items:center;justify-content:center;gap:clamp(36px,6vw,100px)
+}
+.table{width:min(50vw,calc((100dvh - 130px)/.93),740px);perspective:1500px}
+.wheel{position:relative;aspect-ratio:1;transform:rotateX(24deg);margin-block:-5% -1%}
+.wheel svg{position:absolute;inset:0;width:100%;height:100%;stroke:none;overflow:visible}
+#bowl{filter:drop-shadow(0 26px 30px #020814d9)}
+#disc{will-change:transform}
+#disc text{font:700 27px/1 Inter,Arial,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central}
+#disc .hit .cell{fill:#ffd47b}
+#disc .hit text{fill:#17110a}
+#shade{fill:#0009}
+#hub{position:absolute;inset:38%;border-radius:50%}
+.side{position:relative;z-index:1}
+.side h1{font-size:clamp(42px,4.6vw,72px);letter-spacing:-.04em;margin:0 0 clamp(16px,3vh,30px)}
+#result{min-height:270px;margin-top:clamp(20px,3.6vh,36px)}
+#result .number{font:400 clamp(30px,2.7vw,40px)/1.12 Georgia,'Times New Roman',serif;color:var(--gold);text-wrap:balance}
+#result .topic{margin-top:8px;font-weight:620;font-size:18px}
+#result .fact{margin-top:16px;font-size:clamp(17px,1.35vw,20px);line-height:1.55;color:#e8f1ff;text-wrap:pretty}
+#spin{max-width:300px}
+#spin:disabled,#hub:disabled{cursor:default}
+#spin:disabled{filter:saturate(.45) brightness(.78);transform:none}
+@media(prefers-reduced-motion:no-preference){
+ #result.shown>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) backwards}
+ #result.shown>:nth-child(2){animation-delay:.08s}
+ #result.shown>:nth-child(3){animation-delay:.16s}
+ @keyframes rise{from{opacity:0;transform:translateY(14px)}}
+}
+@media(max-width:799px){
+ main{display:flex;flex-direction:column;width:90%;margin:0 auto;padding:0 0 28px;gap:16px;justify-content:flex-start}
+ .table{width:min(94vw,calc(100dvh - 350px),540px);min-width:250px;margin-top:4px}
+ .side{width:100%;max-width:520px;display:flex;flex-direction:column}
+ .side h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+ #spin{max-width:none;min-height:50px}
+ #result{min-height:0;margin-top:16px}
+ #result .number{font-size:27px}
+ #result .topic{font-size:16px;margin-top:4px}
+ #result .fact{font-size:16px;margin-top:9px;line-height:1.5}
+}
