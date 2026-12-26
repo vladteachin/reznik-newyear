@@ -8,12 +8,17 @@ main{
 .table{width:min(50vw,calc((100dvh - 146px)/.93),740px);perspective:1500px}
 .wheel{position:relative;aspect-ratio:1;transform:rotateX(24deg);margin-block:-5% -1%}
 .wheel svg{position:absolute;inset:0;width:100%;height:100%;stroke:none;overflow:visible}
-#bowl{filter:drop-shadow(0 26px 30px #020814d9)}
-#disc{will-change:transform}
+.wheel:before{content:'';position:absolute;inset:3% 0 -5%;border-radius:50%;background:radial-gradient(closest-side,#020814e6 82%,transparent)}
+.lite .wheel{transform:none;margin-block:0}
+.lite #snow{display:none}
+#disc{will-change:transform;border-radius:50%}
 #disc text{font:700 27px/1 Inter,Arial,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central}
 #disc .hit .cell{fill:#ffd47b}
 #disc .hit text{fill:#17110a}
-#shade{fill:#0009}
+#ball{
+ position:absolute;left:48.25%;top:48.25%;width:3.5%;height:3.5%;border-radius:50%;will-change:transform;
+ background:radial-gradient(circle at 35% 30%,#fff,#ece6da 60%,#a39a89);box-shadow:2px 4px 5px #000a
+}
 #hub{position:absolute;inset:38%;border-radius:50%}
 .side{position:relative;z-index:1}
 .side h1{font-size:clamp(42px,4.6vw,72px);letter-spacing:-.04em;margin:0 0 clamp(14px,2.6vh,28px)}

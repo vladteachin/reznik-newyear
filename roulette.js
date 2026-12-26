@@ -83,7 +83,7 @@ const topics=[
   'Звёзды одного созвездия обычно далеко друг от друга, они только на небе кажутся соседями. Скопление же держится вместе гравитацией.']
 ]
 const $=q=>document.querySelector(q)
-const disc=$('#disc'),ball=$('#ball'),shade=$('#shade'),result=$('#result'),spin=$('#spin'),hub=$('#hub')
+const disc=$('#disc'),ball=$('#ball'),result=$('#result'),spin=$('#spin'),hub=$('#hub')
 const N=topics.length,step=360/N,calm=matchMedia('(prefers-reduced-motion: reduce)')
 // Порядок вразнобой, как в казино: красное и чёрное чередуются, зелёная ячейка одна.
 const order=[27,14,3,21,8,25,11,18,1,16,6,23,10,19,4,13,26,7,20,2,15,24,9,17,5,22,12]
@@ -107,11 +107,8 @@ disc.innerHTML='<defs><radialGradient id="cone"><stop stop-color="#b06a38"/><sto
  '<circle r="134" fill="url(#cone)"/><circle r="134" fill="none" stroke="url(#brass)" stroke-width="4"/><circle r="92" fill="none" stroke="#e0aa5055" stroke-width="1.5"/>'+
  [0,90,180,270].map(a=>'<g transform="rotate('+a+')"><path d="M-5-20-3-68H3L5-20Z" fill="url(#brass)"/><circle cy="-73" r="9" fill="url(#brass)"/></g>').join('')+
  '<circle r="31" fill="#0005" cy="4"/><circle r="29" fill="url(#brass)"/><circle r="17" fill="url(#brass)" stroke="#8a5a1c" stroke-width="1.5"/>'
-function put(r,deg){
- const [x,y]=place(r,deg)
- ball.setAttribute('cx',x);ball.setAttribute('cy',y)
- shade.setAttribute('cx',x+3);shade.setAttribute('cy',y+6)
-}
+// Радиус задан в единицах рисунка: шарик диаметром 21 из 600, сдвиг считается от его размера.
+const spot=(r,deg)=>'rotate('+deg.toFixed(3)+'deg) translateY('+(-r/21*100).toFixed(2)+'%) rotate('+(-deg).toFixed(3)+'deg)'
 const OUT=247,IN=155
 
 // Звук выключен, пока его не включат кнопкой, как в самой игре.
@@ -156,37 +153,58 @@ function drop(t){
  if(t<2.5/d)return n*(t-=2.25/d)*t+.9375
  return n*(t-=2.625/d)*t+.984375
 }
-function roll(){
+// Слабый компьютер: без наклона и снега. Запоминаем до следующего захода.
+const weak='reznik.ny27.lite'
+try{if(localStorage.getItem(weak))document.body.classList.add('lite')}catch{}
+let rolling=[]
+async function roll(){
  if(turning)return
  turning=true;spin.disabled=hub.disabled=true
  disc.querySelector('.hit')?.classList.remove('hit')
  result.replaceChildren();result.classList.remove('shown')
  const i=next(),cell=order.indexOf(i+1)*step,from=angle
  // Барабан крутится в одну сторону, шарик в другую. Выпавшая ячейка останавливается сверху.
- const top=(Math.random()-.5)*50
- angle=from+(calm.matches?0:720)+mod(top-cell-from)
- const laps=360*9+mod(rest-cell),length=calm.matches?1:7600,began=performance.now()
+ const top=(Math.random()-.5)*50,length=7600
+ const to=from+720+mod(top-cell-from),laps=360*9+mod(rest-cell)
+ const wheelAt=t=>from+(to-from)*(1-(1-t)**2.2)
+ const gapAt=t=>cell+laps*(1-Math.min(1,t/.8))**2.1
+ const fallAt=t=>Math.max(0,(Math.min(1,t/.8)-.6)/.4)
+ // В начале шарик выкатывается из прошлой ячейки на дорожку.
+ const radius=t=>t<.05?IN+(OUT-IN)*(t/.05):OUT+(IN-OUT)*drop(fallAt(t))
+ // Весь путь считается заранее, а крутит его сам браузер: так плавно и на слабых компьютерах.
+ const K=240,track=f=>Array.from({length:K+1},(_,k)=>({transform:f(k/K)}))
+ const opts={duration:length,fill:'forwards'}
+ const old=rolling
+ rolling=[disc.animate(track(t=>'rotate('+wheelAt(t).toFixed(3)+'deg)'),opts),
+  ball.animate(track(t=>spot(radius(t),wheelAt(t)+gapAt(t))),opts)]
+ old.forEach(a=>a.cancel())
  rest=cell
- let sector=null
- const frame=now=>{
-  const t=Math.min(1,(now-began)/length),at=from+(angle-from)*(1-(1-t)**2.2)
-  const u=Math.min(1,t/.8),gap=cell+laps*(1-u)**2.1
-  const fall=Math.max(0,(u-.6)/.4),r=OUT+(IN-OUT)*drop(fall)
-  disc.style.transform='rotate('+at+'deg)'
-  // В начале шарик выкатывается из прошлой ячейки на дорожку.
-  put(t<.05&&length>1?IN+(OUT-IN)*(t/.05):r,at+gap)
-  const here=Math.floor(gap/step+.5)
-  if(sector!==null&&here!==sector&&u<1)note(fall>0?1500:900,fall>0?.04:.012,.04)
-  sector=here
-  if(t<1)return requestAnimationFrame(frame)
-  angle=mod(angle)
-  disc.querySelector('[data-n="'+(i+1)+'"]').classList.add('hit')
-  show(i);chime();burst()
-  turning=false;spin.disabled=hub.disabled=false;spin.textContent='Крутить ещё'
+ let sector=null,frames=0
+ const began=performance.now()
+ const watch=now=>{
+  const t=Math.min(1,(now-began)/length)
+  if(!turning)return
+  frames++
+  if(!muted&&t<.8){
+   const here=Math.floor(gapAt(t)/step+.5),fall=fallAt(t)
+   if(sector!==null&&here!==sector)note(fall>0?1500:900,fall>0?.04:.012,.04)
+   sector=here
+  }
+  requestAnimationFrame(watch)
  }
- requestAnimationFrame(frame)
+ requestAnimationFrame(watch)
+ await Promise.all(rolling.map(a=>a.finished))
+ turning=false
+ if(!document.hidden&&frames/length*1000<32){
+  document.body.classList.add('lite')
+  try{localStorage.setItem(weak,'1')}catch{}
+ }
+ angle=mod(to)
+ disc.querySelector('[data-n="'+(i+1)+'"]').classList.add('hit')
+ show(i);chime();burst()
+ spin.disabled=hub.disabled=false;spin.textContent='Крутить ещё'
 }
-put(IN,0)
+ball.style.transform=spot(IN,0)
 spin.onclick=hub.onclick=roll
 
 // Снег на фоне и искры в момент остановки.
@@ -200,7 +218,7 @@ function size(){
  if(calm.matches)draw(0)
 }
 function burst(){
- if(calm.matches)return
+ if(calm.matches||document.body.classList.contains('lite'))return
  const at=$('#wheel').getBoundingClientRect(),x=at.left+at.width/2,y=at.top+at.height/2,r=at.width/2
  sparks=Array.from({length:70},()=>{
   const a=Math.random()*Math.PI*2,v=70+Math.random()*190
@@ -222,7 +240,11 @@ function draw(dt){
  c.globalAlpha=1
 }
 addEventListener('resize',size);size()
-if(!calm.matches)requestAnimationFrame(function loop(now){draw(Math.min(.05,(now-past)/1000));past=now;requestAnimationFrame(loop)})
+// Снег идёт 30 кадров в секунду, а пока крутится рулетка, замирает и не отнимает силы у колеса.
+if(!calm.matches)requestAnimationFrame(function loop(now){
+ if(!turning&&now-past>30&&(sparks.length||!document.body.classList.contains('lite'))){draw(Math.min(.05,(now-past)/1000));past=now}
+ requestAnimationFrame(loop)
+})
 
 // Из задачи рулетка открывается в новой вкладке: «Назад» закрывает её, задача осталась в соседней.
 $('#back').onclick=e=>{if(window.opener){e.preventDefault();close()}}
