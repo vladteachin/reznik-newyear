@@ -5,8 +5,8 @@
 <link rel="icon" href="data:,">
 <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v=48">
-<link rel="stylesheet" href="roulette.css?v=1">
-<script defer src="roulette.js?v=2"></script>
+<link rel="stylesheet" href="roulette.css?v=2">
+<script defer src="roulette.js?v=3"></script>
 </head><body>
 <div class="backdrop" aria-hidden="true"></div>
 <canvas id="snow" aria-hidden="true"></canvas>
@@ -27,6 +27,14 @@
  <h1>Рулетка ЕГЭ</h1>
  <button class="primary" id="spin">Крутить</button>
  <div id="result" aria-live="polite"></div>
+ <div id="bets">
+  <h2>Будет ли ЕГЭ 2027 самым сложным за всю историю?</h2>
+  <div class="felt">
+   <button data-bet="yes" aria-pressed="false"><b>Да</b><span class="share"></span><i class="chip" aria-hidden="true"></i></button>
+   <button data-bet="no" aria-pressed="false"><b>Нет</b><span class="share"></span><i class="chip" aria-hidden="true"></i></button>
+  </div>
+  <p id="betNote" role="status">Сделай ставку</p>
+ </div>
 </section>
 </main>
 </body></html>

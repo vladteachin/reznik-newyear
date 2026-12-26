@@ -116,6 +116,12 @@ module.exports = async function game(req, res) {
   let b;
   try { b = await body(req); } catch { return send(400, {error: 'body'}); }
   if (b?.a === 'hello' && typeof b.sid === 'string' && uuid.test(b.sid)) return login(req,b,send);
+  if (b?.a === 'bet') {
+    if (typeof b.sid !== 'string' || !uuid.test(b.sid) || !['yes','no',''].includes(b.choice ?? '')) return send(400,{error:'request'});
+    if (tooMany(req,'bet')) return send(429,{error:'slow'});
+    try { return send(200,await rpc('ny_bet',{p_voter:b.sid,p_choice:b.choice || ''})); }
+    catch { return send(503,{error:'offline'}); }
+  }
   // Старая вкладка не должна засчитывать архивные задания за новый урок.
   if (!globalThis.nyRpc && (b?.a === 'reveal' || Object.hasOwn(actions, b?.a)) &&
       !(b.a === 'ping' && b.task === '' && b.level === '') &&
