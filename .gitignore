@@ -19,3 +19,9 @@ Thumbs.db
 # Ответы, разборы и данные учеников: репозиторий открытый, сюда они не попадают
 dev/private/
 dev/data/
+
+# Личные материалы для переноса урока
+student-keys.json
+Happy-New-Code-*.zip
+Happy-New-Code-*.html
+Happy-New-Code-Vlad.txt
