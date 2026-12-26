@@ -14,6 +14,8 @@ with bounds as (
   select sid,min(ts) as first_event,max(ts) as last_event from events group by sid
 ), attempts as (
   select a.sid,count(*) as tries,
+    count(distinct a.task) filter (where a.ok and exists(select 1 from public.ny_attempts w
+      where w.sid=a.sid and w.task=a.task and not w.ok)) as halves,
     array_agg(distinct a.task order by a.task) filter (where a.ok) as solved
   from public.ny_attempts a,bounds b
   where a.at>=b.starts and a.at<b.ends group by a.sid
@@ -22,7 +24,7 @@ with bounds as (
   where r.opened_at>=b.starts and r.opened_at<b.ends group by r.sid
 )
 select s.name,s.grp,e.first_event,e.last_event,
-       coalesce(a.tries,0) as tries,coalesce(cardinality(a.solved),0) as points,
+       coalesce(a.tries,0) as tries,coalesce(cardinality(a.solved),0)-0.5*coalesce(a.halves,0) as points,
        coalesce(a.solved,array[]::text[]) as solved_tasks,
        coalesce(r.reviewed,array[]::text[]) as reviewed_tasks,
        count(*) over(partition by s.grp,replace(lower(s.name),'ё','е')) > 1 as check_duplicate

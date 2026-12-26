@@ -67,13 +67,15 @@ function deviceId(){
 }
 async function api(a,sid,data={},keepalive=false){
  if(teacher.keys)return teacher.reply(a,data)
- const r=await fetch('/api/game',{method:'POST',keepalive,headers:{'Content-Type':'application/json'},body:JSON.stringify({a,sid,...data}),signal:AbortSignal.timeout(a==='hello'?20000:12000)})
+ const r=await fetch('api/game',{method:'POST',keepalive,headers:{'Content-Type':'application/json'},body:JSON.stringify({a,sid,...data}),signal:AbortSignal.timeout(a==='hello'?20000:12000)})
  const out=await r.json()
  if(!r.ok)throw Error(out.error||'offline')
  return out
 }
-// Награды зависят только от самостоятельных решений. Финал учитывает и разборы.
-const independent=s=>s.solved.filter(Boolean).length
+// Решено с первого раза — звезда, после ошибки — половина, открытый разбор — ноль. Финал учитывает и разборы.
+const starFor=(s,i)=>isDone(s,i)?(s.help?.[i]?.5:1):0
+const stars=s=>s.solved.reduce((n,_,i)=>n+starFor(s,i),0)
+const starText=n=>String(n).replace('.',',')
 const isDone=(s,i)=>i<s.solved.length?s.solved[i]:s.more[i-s.solved.length]
 const isReviewed=(s,i)=>!!s.reviewed?.[i]
 const completed=s=>s.solved.every((ok,i)=>ok||isReviewed(s,i))
@@ -85,7 +87,7 @@ const nextTask=s=>{
  }
  return -1
 }
-const reachedFinale=(s,p)=>!s.finalSeen&&(independent(s)>=p.goal||completed(s))
+const reachedFinale=(s,p)=>!s.finalSeen&&(stars(s)>=p.goal||completed(s))
 function markDone(s,i,value=true){
  if(i<s.solved.length)s.solved[i]=value
  else s.more[i-s.solved.length]=value
@@ -108,12 +110,12 @@ function reconcile(s,p,solved){
 }
 // Рисунок ёлки использует семь этапов независимо от длины учебного варианта.
 function score(s,goal=s.solved.length){
- const n=independent(s)
+ const n=stars(s)
  return n?Math.max(1,Math.min(7,Math.floor(7*n/goal))):0
 }
 function toyCount(s,lesson,total=s.solved.length){
  if(!lesson)return decor.amount(score(s))
- const solved=independent(s)
+ const solved=stars(s)
  if(!solved)return 0
  return solved>=total?14:Math.min(13,Math.max(1,Math.round(14*solved/total)))
 }

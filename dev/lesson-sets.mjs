@@ -1,5 +1,5 @@
 // Публичные условия находятся в dev/lesson-sets.json. Ключи и разборы — отдельно.
-const labels={1:'Группы 1–6',7:'Группа 7',8:'Группа 8'}
+const labels={1:'Группы 1–6',7:'Группа 7',8:'Группа 8',9:'Вариант преподавателя'}
 export function appendLessons(sets,keys,{bank,order,rows}){
  if(!Array.isArray(sets))throw Error('Нужен список вариантов')
  const used=new Set()

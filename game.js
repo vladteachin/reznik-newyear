@@ -1,7 +1,6 @@
 const $=q=>document.querySelector(q)
 const home=$('#home'),game=$('#game'),student=$('#student'),rules=$('#rules')
 let player,state,audio,muted=true
-const rewards=['Гирлянда зажглась, и вот первые две игрушки.','Держи ещё три игрушки.','Ещё две игрушки. Куда повесишь?','Плюс три игрушки.','Пришёл снеговик и принёс две игрушки.','Под ёлкой появились подарки. Игрушек теперь хватит на все ветки.']
 const lock='<svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg>'
 function chime(n){
  if(muted)return
@@ -167,7 +166,7 @@ function openSolution(i){
 function retryOptions(i){
  const block=document.createElement('div')
  block.className='try-options'
- block.innerHTML='<button type="button" class="secondary" id="retry">Продолжить решать</button><button type="button" class="link" id="openSolution">Посмотреть решение</button>'
+ block.innerHTML='<button type="button" id="retry"><b>Решить ещё раз</b><span>0,5 звезды<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9z"/></svg></span></button><button type="button" id="openSolution"><b>Показать решение</b><span>0 звёзд</span></button>'
  block.querySelector('#retry').onclick=()=>{const f=$('#check input');f.focus();f.select()}
  block.querySelector('#openSolution').onclick=()=>openSolution(i)
  $('.bad').after(block)
@@ -205,7 +204,6 @@ async function signIn(input,group){
   const lesson=lessonFor(result.variant)
   if(lesson!==expected){showPending(group);return}
   const profile={...result,input,reviews}
-  if(reviews)$('#helpScoring').textContent='После ошибки можешь пробовать снова или открыть решение. За задачу с открытым решением будет 0 баллов и не будет награды.'
   const participant=makePlayer(profile,lesson.key)
   restore(participant,solved)
   groupField.value=group
@@ -228,20 +226,16 @@ $('#login').onsubmit=e=>{
 function showPending(group){
  const message=$('#warning')
  message.classList.add('pending')
- message.textContent=groupLabel(group)+' · Задания ещё готовятся. Пока можешь заглянуть в «Прогнозы на ЕГЭ».'
+ message.textContent=groupLabel(group)+': задания ещё готовятся.'
 }
 function clearEntryWarning(){
  $('#warning').classList.remove('pending')
  $('#warning').textContent=''
 }
 student.oninput=clearEntryWarning
-const groupHint=$('#groupHelp').textContent
 groupField.onchange=()=>{
  clearEntryWarning()
- $('#groupHelp').textContent=groupField.value==='7'?'Все украшения и финал откроются за 6 самостоятельных решений из 12.':
-  groupField.value==='8'?'Все украшения и финал откроются за 8 самостоятельных решений из 16.':groupHint
 }
-groupField.onchange()
 $('#toCalendar').onclick=()=>calendar.open(()=>winter.show(7))
 function addGroveLink(selector){
  if(!player?.treePass || player.test)return
@@ -260,7 +254,7 @@ function watchFireworks(){
   const el=$(selector)
   return [selector,el?.scrollTop||0,el?.scrollLeft||0]
  })
- replayPlace={index:state.current,scroll,reading:!!game.querySelector('.card.reading')}
+ replayPlace={index:state.current,scroll}
  chime(7)
  celebrate()
 }
@@ -270,7 +264,6 @@ function resumeLesson(){
  if(k>=0)state.current=k
  persist();render();ping();window.scrollTo(0,0)
  if(back){
-  if(back.reading)setReading(true)
   for(const [selector,top,left] of back.scroll)$(selector)?.scrollTo(left,top)
   $('#watchFireworks')?.focus({preventScroll:true})
  }
@@ -279,11 +272,6 @@ function resumeLesson(){
 function celebrate(preview=false,still=false){
  if(!preview)pauseTask()
  document.body.classList.add('celebrating')
- const ornaments=state.decor.items.slice(0,preview?14:availableToys()).filter(item=>item.at!==null)
- const detail=ornaments.some(t=>t.kind==='cookie')?'Пряничный человечек мне даже подмигнул.':
-  ornaments.some(t=>t.kind==='bells')?'Твои бубенцы я ещё из леса услышал.':
-  state.decor.snowAt!=null?'Снеговик встретил меня как родного.':
-  (preview||rank()===7)?'Верхушку видно аж из леса.':'Как хорошо, что мы встретились на этой поляне!'
  const ending=preview?
   '<button id="toStudio" class="link">К примерке</button>':
   (rank()>0?'<button class="link" id="decorate">Нарядить ёлку</button>':'')
@@ -295,8 +283,7 @@ function celebrate(preview=false,still=false){
  const greeting='С Новым годом'
  game.innerHTML='<article class="letter" aria-labelledby="salutation">'+
   '<h2 id="salutation" tabindex="-1">'+greeting+',<br><em></em></h2>'+
-  '<p>'+detail+'</p>'+
-  '<p>Желаю, чтобы в новом году у тебя всё получалось. Пусть и на экзамене при первом взгляде на задачу сразу приходит идея, как её решить!</p>'+
+  '<p>Удачи на экзамене!</p>'+
   '<div class="signature">Дед Мороз</div>'+
   '<div class="final-actions'+(waiting?' waiting':'')+'">'+
   (waiting?'<button type="button" class="link" id="skipFlight">Пропустить анимацию</button>':'')+
@@ -328,7 +315,7 @@ function celebrate(preview=false,still=false){
   $('#openCalendar').onclick=()=>calendar.open(()=>celebrate(false,true))
   if(player.reviews){
    $('#again').textContent='На главную'
-   $('#again').onclick=()=>player.test?location.assign('/admin'):leave()
+   $('#again').onclick=()=>player.test?location.assign('admin'):leave()
   }else $('#again').onclick=()=>{if(confirm('Снять игрушки и начать заново?')){store.remove(key(player.id));enter(player)}}
  }
  if(preview&&previewMode==='entrance'){
@@ -384,33 +371,6 @@ function celebrate(preview=false,still=false){
  show(still)
  if(!still)$('#salutation').focus({preventScroll:true})
 }
-// Разворачиваем условие в той же колонке. Поля остаются в DOM со всем введённым текстом.
-function setReading(expanded){
- const card=game.querySelector('.card'),btn=$('#expandTask')
- if(!btn)return
- card.classList.toggle('reading',expanded)
- btn.hidden=false
- btn.setAttribute('aria-expanded',String(expanded))
- btn.querySelector('span').textContent=expanded?'Свернуть условие':'Развернуть условие'
-}
-const taskSizer=new ResizeObserver(()=>{
- const text=$('#taskText'),btn=$('#expandTask')
- if(!text||!btn||!text.clientHeight)return
- btn.hidden=btn.getAttribute('aria-expanded')!=='true'&&text.scrollHeight<=text.clientHeight+1
-})
-function bindReading(){
- const btn=$('#expandTask'),card=game.querySelector('.card')
- taskSizer.disconnect()
- taskSizer.observe($('#taskText'))
- taskSizer.observe(card.querySelector('.prompt'))
- btn.onclick=()=>setReading(!card.classList.contains('reading'))
- card.onkeydown=e=>{
-  if(e.key==='Escape'&&card.classList.contains('reading')){
-   setReading(false)
-   btn.focus({preventScroll:true})
-  }
- }
-}
 function render(won=false){
  replayPlace=null
  document.body.classList.remove('celebrating')
@@ -419,25 +379,24 @@ function render(won=false){
  const format=spec?(spec.rows?'matrix':spec.list?'list':'pair'):'single'
  const tab=k=>{
   const answered=isDone(state,k),viewed=isReviewed(state,k),num=bank[player.set[k]][0]
-  return '<button data-idx="'+k+'" class="'+(answered?'done ':viewed?'reviewed ':'')+(i===k?'current':'')+'" aria-label="Задание '+esc(num)+(k>=player.required?', добавка':'')+(answered?', решено':viewed?', разбор, 0 баллов':'')+'">'+esc(num)+'</button>'
+  return '<button data-idx="'+k+'" class="'+(answered?'done ':viewed?'reviewed ':'')+(i===k?'current':'')+'" aria-label="Задание '+esc(num)+(k>=player.required?', добавка':'')+(answered?(state.help[k]?', решено на 0,5 звезды':', решено'):viewed?', разбор, 0 звёзд':'')+'">'+esc(num)+'</button>'
  }
  const row=(from,to)=>Array.from({length:to-from},(_,k)=>tab(from+k)).join('')
  const d=draft(id),canSee=done||review||state.help[i]
- const helpButton=canSee?'<button type="button" class="link" id="openSolution">Посмотреть разбор</button>':''
- const award=more?'Под ёлку прикатился мандарин.':player.lesson?'Самостоятельно решено '+independent(state)+' из '+player.required+'.':rewards[n-1]
- const message=review?'Ты открыл решение. За эту задачу 0 баллов, награда не начислена.':won?'Верно! '+award:'Эта задача уже решена.'
+ const helpButton=canSee?'<button type="button" class="link" id="openSolution">Посмотреть решение</button>':''
+ const award=more?'':state.help[i]?'0,5 звезды.':'1 звезда.'
+ const message=review?'Решение открыто. 0 звёзд.':won?'Верно! '+award:'Решено. '+award
  const ending=nextTask(state)<0
- const count=independent(state),goal=player.goal
- const caption=count>=goal?'Все украшения открыты':(state.finalSeen?'Для всех украшений':'До финала')+' · '+count+' из '+goal
- const progress='<div class="lesson-progress"><div><strong>'+caption+'</strong><span>Решено '+count+' из '+player.required+'</span></div><progress aria-label="Награды за решения" max="'+goal+'" value="'+Math.min(goal,count)+'"></progress></div>'
+ const count=stars(state),goal=player.goal
+ const caption=count>=goal?'Все украшения открыты':(state.finalSeen?'Для всех украшений':'До финала')+' · '+starText(count)+' из '+goal+' звёзд'
+ const progress='<div class="lesson-progress"><div><strong>'+caption+'</strong></div><progress aria-label="Награды за решения" max="'+goal+'" value="'+Math.min(goal,count)+'"></progress></div>'
  const visit=more?0:Math.min(7,1+Math.floor(6*count/Math.max(1,goal-1)))
- const body='<div class="task-heading"><h2>'+esc(title)+'</h2>'+
-  '<button type="button" id="expandTask" aria-expanded="false" aria-controls="taskText" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></svg><span>Развернуть условие</span></button></div>'+
+ const body='<div class="task-heading"><h2>'+esc(title)+'</h2></div>'+
   '<div class="task-text" id="taskText" role="region" aria-label="Условие задания" tabindex="0"><div class="prompt">'+prompt+'</div>'+
   (files.length?'<p class="files">'+files.map(([name,url])=>'<a href="'+esc(url)+'" download="'+esc(name)+'">'+esc(name)+'</a>').join('')+'</p>':'')+
   '</div>'+
   (done||review?'<div class="'+(review?'review-note':'good')+'" role="status">'+message+'</div><button id="next" class="primary">'+(ending?'К своей ёлке':'Дальше')+'</button>'+helpButton:
-   '<form id="check" class="'+format+'" data-task="'+visit+'"><label for="code">Код или ход решения</label><textarea id="code" rows="'+(spec?.rows?1:7)+'" maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Сюда можно добавить код к заданию"></textarea>'+
+   '<form id="check" class="'+format+'" data-task="'+visit+'"><label for="code">Код или ход решения</label><textarea id="code" rows="'+(spec?.rows?1:7)+'" maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder=""></textarea>'+
    (spec?'<div class="answer-parts"></div><div class="answer">':'<div class="answer"><input aria-label="Ответ" placeholder="'+esc(hint)+'" maxlength="200" autocomplete="off">')+
    '<button class="primary">Проверить</button></div></form><div class="bad" id="checkNote" role="status"></div>'+(player.reviews?'':helpButton))
  const tabs='<div class="tabs'+(player.lesson?' assigned':'')+'">'+row(0,player.required)+'</div>'+
@@ -445,12 +404,11 @@ function render(won=false){
  game.innerHTML='<div class="row"><strong>'+esc(player.name)+(player.group?'<small>'+esc(groupLabel(player.group))+'</small>':'')+'</strong><span class="links"><button class="link" id="openCalendar">Прогнозы на ЕГЭ</button><button class="link" id="leave">На главную</button></span></div><button hidden id="pendingTask" class="link"></button>'+progress+tabs+'<article class="card">'+body+'</article>'
  addGroveLink('.links')
  studio.bind(won)
- bindReading()
  $('#watchFireworks').onclick=watchFireworks
  showTarget()
  $('main').scrollTop=game.scrollTop=0
  winter.show(rank(),state.decor)
- $('#leave').onclick=()=>player.test?location.assign('/admin'):leave()
+ $('#leave').onclick=()=>player.test?location.assign('admin'):leave()
  $('#openCalendar').onclick=()=>calendar.open(()=>render())
  if($('#openSolution'))$('#openSolution').onclick=()=>openSolution(i)
  game.querySelectorAll('[data-idx]').forEach(b=>b.onclick=()=>{state.current=Number(b.dataset.idx);persist();render();ping()})
@@ -522,15 +480,14 @@ function render(won=false){
   magic.snowball($('.card'))
   if(p.reviews){
    if(state.help[i]&&!$('#openSolution'))retryOptions(i)
-   note.textContent=spec?'Пока не сходится. Проверь числа и их порядок.':
-    state.help[i]?'Пока не сходится. Можешь исправить ответ или посмотреть разбор.':'Ответ пока не сошёлся. Попробуй ещё раз.'
+   note.textContent=spec?'Неверно. Проверь числа и их порядок.':'Неверно.'
    answers.select()
    return
   }
   if(r.misses>=3&&!$('#openSolution')){
    note.insertAdjacentHTML('afterend','<button class="link" id="openSolution">Посмотреть разбор</button>');$('#openSolution').onclick=()=>openSolution(i)
   }
-  note.textContent=r.misses===1?'Не сходится. Пересчитай.':r.misses===2?'Опять мимо. Перечитай условие.':'Снова мимо. Можно открыть разбор и сравнить со своим решением.'
+  note.textContent='Неверно.'
   answers.select()
  }
 }
@@ -567,13 +524,15 @@ addEventListener('storage',e=>{
 // Панель режима проверки
 teacher.start=async()=>{
  try{
-  const r=await fetch('/api/admin?keys=1')
-  if(r.status===401)return location.replace('/admin')
+  const r=await fetch('api/admin?keys=1')
+  if(r.status===401)return location.replace('admin')
   if(!r.ok)throw 0
   teacher.keys=await r.json()
  }catch{$('#warning').textContent='Режим проверки не открылся. Обнови страницу.';return}
  const bar=document.createElement('aside');bar.id='teacher'
- bar.innerHTML='<b>Режим проверки</b><button data-t="answer">Показать ответ</button><button data-t="solve">Решить эту</button><button data-t="reach">До финала</button><button data-t="all">Решить все</button><button data-t="schedule">После этой задачи</button><button data-t="finale">Финал</button><button data-t="clear">Сбросить</button><a href="/admin">В админку</a>'
+ // Свой вариант преподаватель решает при учениках, поэтому подсказок на экране нет.
+ const mine=new URLSearchParams(location.search).has('my')
+ bar.innerHTML=mine?'<b>Мой вариант</b><button data-t="clear">Начать заново</button><a href="admin">В админку</a>':'<b>Режим проверки</b><button data-t="answer">Показать ответ</button><button data-t="solve">Решить эту</button><button data-t="reach">До финала</button><button data-t="all">Решить все</button><button data-t="schedule">После этой задачи</button><button data-t="finale">Финал</button><button data-t="clear">Сбросить</button><a href="admin">В админку</a>'
  document.body.append(bar);document.body.classList.add('testing')
  const cheat='print("режим проверки")'
  bar.onclick=e=>{
@@ -588,7 +547,7 @@ teacher.start=async()=>{
    if(act==='solve')form.requestSubmit()
   }
   if(act==='reach'){
-   for(let j=0;j<player.required&&independent(state)<player.goal;j++){
+   for(let j=0;j<player.required&&stars(state)<player.goal;j++){
     if(!isDone(state,j)&&!isReviewed(state,j)){markDone(state,j);state.current=j}
    }
    persist();render();startIfReady(player)
@@ -602,6 +561,12 @@ teacher.start=async()=>{
   }
   if(act==='finale')celebrate(false)
   if(act==='clear'){store.remove(key(player.id));store.remove(draftKey());teacher.misses={};teacher.opened.clear();player.pending=null;enter(player)}
+ }
+ if(mine){
+  const own=lessonFor(9)
+  if(!own||!own.set.every(id=>teacher.keys[id])){bar.remove();$('#warning').textContent='Вариант ещё не загружен в базу.';return}
+  enter(makePlayer({name:'Владислав Резник',first:'Влад',group:'',goal:own.set.length,sid:'test',reviews:true,simulate:true},own.key))
+  return
  }
  const group=groupNumber(new URLSearchParams(location.search).get('group'))||'2'
  const selected=lessonFor(variantFor(group))||(group==='7'||group==='8'?null:demoSet)

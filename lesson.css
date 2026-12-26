@@ -17,13 +17,12 @@
  .tree-actions .reward{animation:lit-button 1.6s ease-out}
  @keyframes lit-button{30%{box-shadow:0 0 24px #ffbf5577;border-color:var(--gold)}}
 }
-.task-text{min-width:0;scrollbar-color:#6784a4 transparent;scrollbar-width:thin}
+.task-text{min-width:0}
 .task-text:focus-visible{outline-offset:3px;border-radius:4px;outline-width:2px}
 #game .prompt>:last-child{margin-bottom:0}
 #game .files{margin-top:12px}
 #game .bad:empty{display:none}
 #rules{max-height:88dvh;overflow:auto}
-#expandTask{display:none}
 @media(min-width:800px){
  body:not(.playing):not(.advent) header{padding-block:clamp(10px,2.25dvh,38px)}
  body:not(.playing):not(.advent) main{padding-block:0 3dvh}
@@ -84,16 +83,7 @@
  #game .card>*{flex:none}
  #game .task-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:var(--space)}
  #game .card h2{margin:0;font-size:clamp(24px,min(2.36vw,4.1vh),38px);text-wrap:balance}
- #expandTask{display:inline-flex;align-items:center;gap:6px;padding:4px 0 4px 6px;font-size:13px;flex:none;color:#c6def7}
- #expandTask:hover{color:var(--gold)}
- #expandTask svg{width:16px;height:16px}
- #expandTask[aria-expanded=true] svg{transform:rotate(90deg)}
- #game:has(.reading)>.tabs,#game .card.reading>:not(.task-heading,.task-text){display:none!important}
- #game .card.reading .task-text{flex:1 1 0;overflow:auto}
- #game .card .task-text{
-  flex:1 1 auto;min-height:72px;overflow:auto;overscroll-behavior:contain;
-  margin-right:-9px;padding-right:10px
- }
+ #game .card .task-text{flex:none}
  #game .prompt,#game .prompt p{font-size:clamp(15px,min(1.3vw,2.22vh),18px);line-height:1.5}
  #game .prompt p{margin-bottom:8px}
  #game .prompt .entry-sample{margin:5px 0 10px;padding:8px 11px;font-size:14px}
@@ -119,8 +109,6 @@
  .playing.testing:not(.advent) #game .tree-actions{bottom:108px}
 }
 @media(min-width:800px) and (max-width:1080px){
- #expandTask span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- #expandTask svg{width:20px;height:20px}
  .playing:not(.advent) main{--gutter:2.7vw}
  .playing:not(.advent):not(.celebrating) #game:has(>.card){width:51.5vw}
  #game .tree-actions{gap:6px;width:44vw}
@@ -154,7 +142,6 @@
 }
 /* При низком окне все элементы карточки прокручиваются вместе. */
 @media(min-width:800px) and (max-height:549px){
- #game .card:not(.reading) .task-text{flex:none;overflow:visible}
  #game .tree-actions{bottom:12px}
 }
 /* В узком окне ёлка остаётся над заданием, а прокручивается только рабочая часть. */
@@ -226,7 +213,6 @@
  #game #check.matrix>label,#game #check.matrix>#code,#game #check.matrix>.answer{grid-column:1;min-width:0}
  #game #check.matrix>.answer-parts{grid-column:2;grid-row:1/4;align-self:start;margin-top:0}
  #game .card #check.matrix #code{height:100%;resize:none;min-height:0;max-height:none;flex:none}
- #game .card:not(.reading):has(.matrix) .task-text{min-height:48px}
  #game #check.matrix .answer{margin-top:var(--space)}
  #game #check.matrix .answer button.primary{width:100%;padding-inline:5px}
 }

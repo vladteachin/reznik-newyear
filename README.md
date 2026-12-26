@@ -91,3 +91,7 @@ node dev/serve.mjs 8027 память
 ## Настройки Vercel
 
 Подключение к базе задают `NY_SUPABASE_URL`, `NY_SUPABASE_KEY`, `NY_SERVER_KEY`. Для входа в кабинет служат `NY_TEACHER_AUTH` и `HNC_TEACHER_AUTH`. Значения остаются в настройках проекта.
+
+## Сайт школы
+
+`dev/hosting/deploy.sh` выкладывает игру в https://reznikeducation.ru/newyear/. Страницы и картинки лежат на хостинге, запросы к базе идут через `api.php`. Доступы скрипт читает из локальных файлов.

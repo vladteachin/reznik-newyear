@@ -39,7 +39,7 @@ function student(){
  const src=data+'\napi=request;const state=fresh(2,0);\n'+
   game.slice(game.indexOf('function signalFor('),game.indexOf('function showTarget('))+
   game.slice(game.indexOf('function updateReview('),game.indexOf('function retryOptions('))+
-  '\n;({state,markDone,openSolution,independent})'
+  '\n;({state,markDone,openSolution,stars})'
  const logic=runInNewContext(src,ctx)
  return {events,ctx,draft,...logic,open:()=>{logic.openSolution(0);return ctx.options}}
 }
@@ -58,7 +58,7 @@ test('Открытие после ошибки не даёт балл. Повт�
  const s=student(),view=s.open()
  const result=await view.load()
  assert.equal(result.reviewed,true)
- assert.equal(s.independent(s.state),0)
+ assert.equal(s.stars(s.state),0)
  assert.deepEqual(s.events,['reveal','save'])
  await view.onClose(true)
  assert.deepEqual(s.events.slice(-2),['render','#next'])
@@ -77,7 +77,7 @@ test('Ученик сохраняет заработанный балл, в то
  const again=s.open()
  assert.equal(again.confirm,false)
  assert.equal((await again.load()).solved,true)
- assert.equal(s.independent(s.state),1)
+ assert.equal(s.stars(s.state),1)
  assert.equal(s.events.filter(e=>e==='reveal').length,1)
 })
 
