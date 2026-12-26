@@ -194,7 +194,7 @@ toggle.onclick=()=>{
 const dashboard = String.raw`<!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>Кто что решает · Happy New Code</title>
+<meta name="robots" content="noindex"><title>Аналитика · Happy New Code</title>
 <link rel="stylesheet" href="/style.css">
 <style nonce="NONCE_VALUE">
 body{background:radial-gradient(ellipse at 80% 0%,#12365d,transparent 65%),#071730}
@@ -237,7 +237,7 @@ dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border
 </style><link rel="stylesheet" href="/clearing.css?v=43"></head>
 <body><header><a href="/" class="brand">REZNIK <b>EDUCATION</b></a><nav>GROVE_ACTION<a id="testLink" href="/?teacher">Проверить игру</a><form method="post" action="/admin"><button name="action" value="logout" class="secondary">Выйти</button></form></nav></header>
 <main><div class="final-tools">
- <div><h1>Кто что решает</h1><div id="total" role="status">Загружаю…</div></div>
+ <div><h1>Аналитика</h1><div id="total" role="status">Загружаю…</div></div>
  <div class="final-control">
   <button type="button" class="secondary" disabled id="showFinales" aria-describedby="finalStatus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3c0 6-2 8-8 9 6 1 8 3 8 9 1-6 3-8 8-9-5-1-7-3-8-9ZM19 2v6m-3-3h6m-2 12v4m-2-2h4"/></svg> Показать финалы</button>
   <div id="finalStatus" role="status">Проверяю доступность…</div>
