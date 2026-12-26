@@ -543,3 +543,26 @@ test('После ошибки решение даёт 0,5 звезды в игр
   await assert.rejects(check('lesson-9-x'),/unknown task/)
  }finally{await db.close()}
 })
+test('Без кода принимаются только задания 1, 3, 4, 7, 11, 12, 18 и две задачи адаптации, база и игра согласны',async()=>{
+ const sets=JSON.parse(read('lesson-sets.json')).filter(l=>l.variant<9)
+ const optional=runInNewContext(read('../data.js')+'\n;codeOptional',{levels:[]})
+ const nums=v=>sets.find(l=>l.variant===v).tasks.map(t=>t.id).filter(optional).map(id=>+id.split('-').pop())
+ assert.deepEqual([...nums(1)],[1,3,4,7,11,12,18]);assert.deepEqual([...nums(7)],[11,12]);assert.deepEqual([...nums(8)],[11,12])
+ const db=new PGlite(),secret=randomUUID()
+ try{
+  await db.exec(read('schema.sql'))
+  await db.query("insert into ny_config values('server',$1)",[createHash('sha256').update(secret).digest('hex')])
+  for(const {variant,tasks} of sets){
+   const sid=randomUUID()
+   await db.query("select ny_hello($1,$2,'Зимний Пример',$3)",[secret,sid,String(variant)])
+   for(const [pos,{id}] of tasks.entries()){
+    await db.query("insert into ny_tasks(id,level,pos,num,title,answer) values($1,$2,$3,$4,'Пример','example')",[id,'lesson-'+variant,pos,String(pos+1)])
+    for(const code of ['','x = 1']){
+     await db.query("update ny_attempts set at=now()-interval '1 minute' where sid=$1",[sid])
+     const r=(await db.query("select ny_check($1,$2,$3,'example',$4) r",[secret,sid,id,code])).rows[0].r
+     assert.equal(optional(id)?r.ok:r.error,optional(id)?true:'code',id)
+    }
+   }
+  }
+ }finally{await db.close()}
+})

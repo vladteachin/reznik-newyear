@@ -58,6 +58,8 @@ function read(p,fallback){
  if(!Array.isArray(s.help))s.help=[]
  return s
 }
+// Задания, которые решают и без программы. Тот же список проверяет база в ny_check.
+const codeOptional=id=>/^lesson-(1-exam4|9-povt4)-(1|3|4|7|11|12|18)$|^lesson-[78]-adapt-(11|12)$/.test(id)
 const validName=name=>typeof name==='string'&&name.length<=80&&/^\p{L}[\p{L}'’ʼ‐‑–—-]{1,29}( \p{L}[\p{L}'’ʼ‐‑–—-]{0,29}){0,3}$/u.test(name)
 function deviceId(){
  const key='reznik.ny27.device'

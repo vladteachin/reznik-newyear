@@ -417,7 +417,7 @@ function render(won=false){
   (files.length?'<p class="files">'+files.map(([name,url])=>'<a href="'+esc(url)+'" download="'+esc(name)+'">'+esc(name)+'</a>').join('')+'</p>':'')+
   '</div>'+
   (done||review?'<div class="'+(review?'review-note':'good')+'" role="status">'+message+'</div><button id="next" class="primary">'+(ending?'К своей ёлке':'Дальше')+'</button>'+helpButton:
-   '<form id="check" class="'+format+'" data-task="'+visit+'"><label for="code">Код или ход решения</label><textarea id="code" rows="'+(spec?.rows?1:7)+'" maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder=""></textarea>'+
+   '<form id="check" class="'+format+'" data-task="'+visit+'"><label for="code">'+(codeOptional(id)?'Код (необязательно)':'Код или ход решения')+'</label><textarea id="code" rows="'+(spec?.rows?1:7)+'" maxlength="20000" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder=""></textarea>'+
    (spec?'<div class="answer-parts"></div><div class="answer">':'<div class="answer"><input aria-label="Ответ" placeholder="'+esc(hint)+'" maxlength="200" autocomplete="off">')+
    '<button class="primary">Проверить</button></div></form><div class="bad" id="checkNote" role="status"></div>'+(player.reviews?'':helpButton))
  const tabs='<div class="tabs'+(player.lesson?' assigned':'')+'">'+row(0,player.required)+'</div>'+
@@ -450,7 +450,7 @@ function render(won=false){
  form.onsubmit=async e=>{
   e.preventDefault()
   if(button.disabled)return
-  if(code.value.replace(/\s/g,'').length<10){note.textContent='Вставь код или напиши ход решения. Нужно хотя бы 10 символов без пробелов.';code.focus();return}
+  if(!codeOptional(id)&&code.value.replace(/\s/g,'').length<10){note.textContent='Вставь код или напиши ход решения. Нужно хотя бы 10 символов без пробелов.';code.focus();return}
   const answer=answers.read()
   if(answer===null)return
   const p=player,data={task:id,answer,code:code.value}
