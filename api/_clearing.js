@@ -2,7 +2,9 @@
 const {createHmac, timingSafeEqual} = require('node:crypto');
 const rpc = require('./_rpc.js');
 const groups = require('./_groups.js');
-const enabled = () => process.env.NY_CLEARING_ENABLED === '1' && !!process.env.NY_SERVER_KEY;
+// На сайте поляны выключены по решению Влада (26.12.2026), локально их можно посмотреть.
+// Чтобы вернуть, убрать проверку VERCEL.
+const enabled = () => !process.env.VERCEL && process.env.NY_CLEARING_ENABLED === '1' && !!process.env.NY_SERVER_KEY;
 const groupId = /^[1-8]$/;
 
 // Устаревшая или отсутствующая миграция поляны не должна блокировать сам урок.

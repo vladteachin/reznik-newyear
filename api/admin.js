@@ -153,7 +153,7 @@ module.exports = async function admin(req,res) {
     }
   }
   const [roster,groveReady]=await Promise.all([rosterLabel(),clearing.ready()]);
-  return page(200,dashboard.replace('EXPIRES_MS',String(expiry)).replace('ROSTER_LABEL',roster).replace('GROVE_ACTION',groveReady ? '<button id="openGrove" class="grove-action secondary">Поляны групп</button>' : '<button class="grove-action secondary" disabled title="Поляны появятся после настройки базы игры">Поляны групп</button>'));
+  return page(200,dashboard.replace('EXPIRES_MS',String(expiry)).replace('ROSTER_LABEL',roster).replace('GROVE_ACTION',groveReady ? '<button id="openGrove" class="grove-action secondary">Поляны групп</button>' : ''));
 };
 
 
