@@ -409,8 +409,6 @@ function render(won=false){
  const message=review?'Решение открыто. 0 звёзд.':won?'Верно! '+award:'Решено. '+award
  const ending=nextTask(state)<0
  const count=stars(state),goal=player.goal
- const caption=count>=goal?'Все украшения открыты':(state.finalSeen?'Для всех украшений':'До финала')+' · '+starText(count)+' из '+goal+' звёзд'
- const progress='<div class="lesson-progress"><div><strong>'+caption+'</strong></div><progress aria-label="Награды за решения" max="'+goal+'" value="'+Math.min(goal,count)+'"></progress></div>'
  const visit=more?0:Math.min(7,1+Math.floor(6*count/Math.max(1,goal-1)))
  const body='<div class="task-heading"><h2>'+esc(title)+'</h2></div>'+
   '<div class="task-text" id="taskText" role="region" aria-label="Условие задания" tabindex="0"><div class="prompt">'+prompt+'</div>'+
@@ -422,7 +420,7 @@ function render(won=false){
    '<button class="primary">Проверить</button></div></form><div class="bad" id="checkNote" role="status"></div>'+(player.reviews?'':helpButton))
  const tabs='<div class="tabs'+(player.lesson?' assigned':'')+'">'+row(0,player.required)+'</div>'+
     (state.more.length?'<div class="tabs more"><span>Добавка</span>'+row(player.required,player.set.length)+'</div>':'')
- game.innerHTML='<div class="row"><strong>'+esc(player.name)+(player.group?'<small>'+esc(player.alone?'Адаптация':groupLabel(player.group))+'</small>':'')+'</strong><span class="links"><button class="link" id="openCalendar">Прогнозы на ЕГЭ</button><button class="link" id="leave">На главную</button></span></div><button hidden id="pendingTask" class="link"></button>'+progress+tabs+'<article class="card">'+body+'</article>'
+ game.innerHTML='<div class="row"><strong>'+esc(player.name)+(player.group?'<small>'+esc(player.alone?'Адаптация':groupLabel(player.group))+'</small>':'')+'</strong><span class="links"><button class="link" id="openCalendar">Прогнозы на ЕГЭ</button><button class="link" id="leave">На главную</button></span></div><button hidden id="pendingTask" class="link"></button>'+tabs+'<article class="card">'+body+'</article>'
  addGroveLink('.links')
  studio.bind(won)
  $('#watchFireworks').onclick=watchFireworks
@@ -583,6 +581,7 @@ teacher.start=async()=>{
   if(act==='finale')celebrate(false)
   if(act==='clear'){store.remove(key(player.id));store.remove(draftKey());teacher.misses={};teacher.opened.clear();player.pending=null;enter(player)}
  }
+ if(new URLSearchParams(location.search).has('elka')){bar.remove();document.body.classList.remove('testing');studio.tryAll();return}
  if(mine){
   const own=lessonFor(9)
   if(!own||!own.set.every(id=>teacher.keys[id])){bar.remove();$('#warning').textContent='Вариант ещё не загружен в базу.';return}

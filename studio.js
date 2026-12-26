@@ -32,7 +32,7 @@ const studio=(()=>{
   decor.swapGift(d(),from,to)
   selectedGift=null
   chime(2)
-  save('Поменяли.')
+  save('')
  }
  function giftTargets(scene){
   decor.giftPlaces.forEach(([x,y,width],i)=>{
@@ -93,12 +93,12 @@ const studio=(()=>{
   }
   if(tab===0)return lightsPanel()
   if(tab===1)return toyPanel()
-  if(tab===2)return caption('Выбери снеговика <span>'+costumes[d().snowType]+'</span>')+
+  if(tab===2)return caption('Снеговик <span>'+costumes[d().snowType]+'</span>')+
    group(costumes.map((name,i)=>button('snowType',i,icon(decor.snowTypes[i]),name,i===d().snowType,'data-drag="snow"')).join(''),'artwork')+
-   caption('Где поставить?')+options('side',decor.sides,d().snowAt)
-  if(tab===3)return caption('Расставь подарки')+group(positions.map((name,i)=>
+   caption('Место')+options('side',decor.sides,d().snowAt)
+  if(tab===3)return caption('Подарки')+group(positions.map((name,i)=>
    button('swap',i,giftIcon(i)+'<span>'+name+'</span>',giftLabel(i),selectedGift===i,'data-drag="gift"')).join(''),'gift-row')
-  return caption((fitting()?'Примерка верхушки':'Верхушка')+' <span>'+topper[d().star]+'</span>')+options('star',topper,d().star,i=>icon(decor.stars[i]))
+  return caption('Верхушка <span>'+topper[d().star]+'</span>')+options('star',topper,d().star,i=>icon(decor.stars[i]))
  }
  function actions(){
   if(lockedTab(tab))return ''
@@ -113,11 +113,10 @@ const studio=(()=>{
   if(panel.hidden)return
   const focus=document.activeElement
   const id=panel.contains(focus)&&focus.dataset.do?'[data-do="'+focus.dataset.do+'"][data-val="'+focus.dataset.val+'"]':null
-  const heading=preview?'Примерка':'Ёлка'
-  const exit=preview?'На главную':rank()===7?'Назад':'К задачам'
-  panel.innerHTML='<div class="row"><h2>'+heading+'</h2><button class="link" data-do="close">'+exit+'</button></div>'+
+  const exit=preview?(teacher.keys?'В админку':'На главную'):rank()===7?'Назад':'К задачам'
+  panel.innerHTML='<div class="row"><h2>Ёлка</h2><button class="link" data-do="close">'+exit+'</button></div>'+
    sectionButtons()+'<div class="workbench">'+content()+actions()+'</div>'+
-   (preview?'<div class="row preview-footer"><button class="link" data-do="finale">Посмотреть финал</button><span>Изменения не сохраняются</span><button class="link" data-do="reset">Сбросить</button></div>':
+   (preview?'<div class="row preview-footer"><button class="link" data-do="finale">Посмотреть финал</button><button class="link" data-do="reset">Начать заново</button></div>':
    '<button class="primary" data-do="close">Готово</button>')
   if(id)panel.querySelector(id)?.focus({preventScroll:true})
   winter.show(rank(),d(),true)
@@ -126,10 +125,15 @@ const studio=(()=>{
  function tryAll(keep=false){
   preview=true
   document.body.classList.remove('celebrating')
-  if(!keep)state=decor.sample()
+  if(!keep){
+   // Всё уже открыто, но ничего не повешено: украшения развешивают сами.
+   state=decor.sample()
+   state.decor.items.forEach(item=>{item.at=null})
+   state.decor.snowAt=null
+  }
   home.hidden=true
   document.body.classList.add('playing')
-  open(0)
+  open(0,1)
  }
  function open(n,section=rewardTab[n]){
   selectedGift=null
@@ -143,7 +147,7 @@ const studio=(()=>{
  }
  function close(){
   cancel()
-  if(preview){location.replace(location.pathname);return}
+  if(preview){location.replace(teacher.keys?'admin':location.pathname);return}
   panel.hidden=true;layer.hidden=true;layer.replaceChildren()
   document.body.classList.remove('editing')
   game.hidden=false
