@@ -21,7 +21,7 @@ test('Примерка открывается за одно решение до 
  const studio=read('../studio.js')
  for(const goal of [6,8,9,12,15]){
   const context={player:{lesson:true,goal},document:{querySelector(){}}}
-  const lib=runInNewContext(read('../data.js')+'\nconst state=fresh(27,0);\n'+
+  const lib=runInNewContext(read('../data.js').replace('allToys=true','allToys=false')+'\nconst state=fresh(27,0);\n'+
    studio.slice(studio.indexOf('const panel='),studio.indexOf('function button('))+
    '\n;({state,fitting,lockedTab,rank,target,markDone,markReviewed})',context)
   assert.equal(lib.target(4),goal-1)
@@ -33,6 +33,16 @@ test('Примерка открывается за одно решение до 
    assert.equal(lib.rank()===7,n===goal)
   }
  }
+})
+
+test('Когда украшения открыты всем, новичку доступно всё, а звёзды и финал не меняются',()=>{
+ const studio=read('../studio.js'),context={player:{lesson:true,goal:12},document:{querySelector(){}}}
+ const lib=runInNewContext(read('../data.js').replace(/allToys=\w+/,'allToys=true')+'\nconst state=fresh(27,0);\n'+
+  studio.slice(studio.indexOf('const panel='),studio.indexOf('function button('))+
+  '\n;({state,fitting,lockedTab,rank,availableToys,stars,reachedFinale})',context)
+ for(let i=0;i<5;i++)assert.equal(lib.lockedTab(i),false)
+ assert.equal(lib.rank(),7);assert.equal(lib.availableToys(),14);assert.equal(lib.fitting(),false)
+ assert.equal(lib.stars(lib.state),0);assert.equal(lib.reachedFinale(lib.state,context.player),false)
 })
 
 test('После первого финала переходим дальше, после повтора сохраняем номер задачи и прокрутку',()=>{

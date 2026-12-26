@@ -132,5 +132,6 @@ function toyCount(s,lesson,total=s.solved.length){
  return solved>=total?14:Math.min(13,Math.max(1,Math.round(14*solved/total)))
 }
 // Перед праздником ученик может открыть все украшения сразу. Звёзды и ответы от этого не меняются.
-const rank=()=>state.party||teacher.keys&&!player?.simulate?7:score(state,player?.goal)
-const availableToys=()=>state.party||teacher.keys&&!player?.simulate?14:toyCount(state,player?.lesson,player?.goal)
+const allToys=true // Украшения открыты всем сразу, без звёзд. Чтобы вернуть открытие за звёзды, поставь false.
+const rank=()=>allToys||state.party||teacher.keys&&!player?.simulate?7:score(state,player?.goal)
+const availableToys=()=>allToys||state.party||teacher.keys&&!player?.simulate?14:toyCount(state,player?.lesson,player?.goal)
