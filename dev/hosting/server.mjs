@@ -27,8 +27,9 @@ function publicFiles() {
     entries.set('/'+name, {body, etag, type:types[extname(name)]})
   }
   add('index.html')
+  add('roulette.html')
   add('inter.woff2')
-  for (const [,name] of entries.get('/index.html').body.toString().matchAll(/(?:src|href)="([\w-]+\.(?:js|css))(?:\?[^"]*)?"/g)) add(name)
+  for (const page of ['/index.html','/roulette.html']) for (const [,name] of entries.get(page).body.toString().matchAll(/(?:src|href)="([\w-]+\.(?:js|css))(?:\?[^"]*)?"/g)) add(name)
   function collect(dir, allowed) {
     for (const item of readdirSync(join(root,dir), {withFileTypes:true})) {
       if (item.name.startsWith('.')) continue
