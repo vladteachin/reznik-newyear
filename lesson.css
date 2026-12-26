@@ -13,6 +13,7 @@
 #game .tree-actions #decorate{color:#ffe1a0;border-color:#ffdb8973}
 #game .tree-actions #chooseTop{color:#162537;background:linear-gradient(105deg,#ffedba,#ffcf78);border-color:#ffe4a3;padding-block:6px;--size:29px}
 #game .tree-actions #chooseTop:hover,#game .tree-actions #party:hover{background:#ffe5a7}
+#game .tree-actions [hidden]{display:none}
 #game .tree-actions #party{color:#162537;background:linear-gradient(105deg,#ffedba,#ffcf78);border-color:#ffe4a3}
 #game .tree-actions #watchFireworks svg{width:20px;height:20px;color:var(--gold)}
 .tree-actions #decorate strong{display:grid;place-items:center;min-width:22px;min-height:22px;padding:2px 6px}

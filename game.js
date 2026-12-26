@@ -105,6 +105,14 @@ async function startIfReady(p,natural=reachedFinale(state,p)){
   return false
  }finally{p.finishing=false}
 }
+// Кнопка праздника появляется по команде преподавателя. Её приносит фоновый сигнал, страницу обновлять не нужно.
+let partyOpen=false
+function showParty(){
+ const button=$('#party'),visible=partyOpen||!!player?.test
+ if(!button||button.hidden!==visible)return
+ button.hidden=!visible
+ if(visible&&!player.test){button.classList.add('reward');chime(3);$('#announce').textContent=button.textContent}
+}
 async function ping(){
  const p=player
  // Многие пишут код в другом окне. Сохраняем текущее задание и в фоновой вкладке.
@@ -113,6 +121,7 @@ async function ping(){
  try{
   const result=await api('ping',p.sid,{level:p.level,task})
   if(player!==p||p.finishing)return
+  if(typeof result?.party==='boolean'){partyOpen=result.party;showParty()}
   signalFor(p,result)
   if(result?.seen&&!state.finalSeen){
    p.pending=null;state.finalSeen=true;persist();showTarget()

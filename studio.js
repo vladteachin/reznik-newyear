@@ -198,12 +198,13 @@ const studio=(()=>{
   tools.className='tree-actions'
   tools.innerHTML='<button id="decorate" type="button"></button>'+
    (fitting()?'<button id="chooseTop" type="button"></button>':'')+
-   '<button type="button" id="party">Идём готовиться к Новому году</button><button type="button" id="watchFireworks" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v5m0 7v2M3 11h5m8 0h5M5 4l4 4m6 0 4-4M5 18l4-4m6 0 4 4m-7 1v3"/></svg>Посмотреть салют</button>'
+   '<button type="button" id="party" hidden>Идём готовиться к Новому году</button><button type="button" id="watchFireworks" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v5m0 7v2M3 11h5m8 0h5M5 4l4 4m6 0 4-4M5 18l4-4m6 0 4 4m-7 1v3"/></svg>Посмотреть салют</button>'
   game.querySelector('.tabs').before(tools)
   const btn=tools.querySelector('#decorate')
   if(won)btn.className='reward'
   btn.onclick=()=>open(n)
   tools.querySelector('#party').onclick=celebration
+  tools.querySelector('#party').hidden=!(partyOpen||player.test)
   if(fitting())tools.querySelector('#chooseTop').onclick=()=>open(n,4)
   refresh()
  }
