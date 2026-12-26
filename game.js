@@ -183,7 +183,7 @@ groupField.value=groupNumber(store.get('reznik.ny27.group'))
 function configureEntry(automatic){
  $('#manualGroup').hidden=automatic
  groupField.disabled=automatic
- $('#groupHelp').textContent=automatic?'Группу найдём по имени и фамилии.':'Без группы откроются задачи адаптации.'
+ $('#groupHelp').textContent=automatic?'Группу найдём по имени и фамилии.':''
 }
 // Загружаем только режим формы. Само имя отправляется один раз при входе.
 const entryMode=fetch('api/game?entry=1',{cache:'no-store',signal:AbortSignal.timeout(4500)})
