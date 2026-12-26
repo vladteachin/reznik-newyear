@@ -1,4 +1,5 @@
 #!/bin/sh
+# С именами файлов обновляет только их, без замены папки: так можно выкладывать во время урока.
 # Выкладывает игру в папку newyear на сайте школы. Доступы берёт из ~/ключи, в код они не попадают.
 set -e
 cd "$(dirname "$0")/../.."
@@ -8,6 +9,10 @@ printf '#!/bin/sh\nprintf "%%s\\n" "$REGRU_SSH_PASS"\n' > "$T/ask"; chmod 700 "$
 export SSH_ASKPASS="$T/ask" SSH_ASKPASS_REQUIRE=force
 S="ssh -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 -o StrictHostKeyChecking=accept-new"
 TO="$REGRU_USER@$REGRU_HOST"; DIR=www/reznikeducation.ru/newyear
+if [ $# -gt 0 ]; then
+ COPYFILE_DISABLE=1 tar -czf - "$@" | $S "$TO" "set -e; rm -rf newyear-add; mkdir newyear-add; tar -xzf - -C newyear-add 2>/dev/null; chmod 644 newyear-add/*; for f in $*; do mv -f newyear-add/\$f $DIR/\$f; done; rmdir newyear-add"
+ echo "Обновлено: $*"; exit
+fi
 node -e "process.stdout.write(require('./api/_ip.js').token())" | $S "$TO" 'umask 077; cat > newyear-proxy.key'
 mkdir "$T/site"
 cp -R ./*.html ./*.css ./*.js inter.woff2 art files dev/hosting/.htaccess dev/hosting/api.php "$T/site/"

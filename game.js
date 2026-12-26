@@ -429,7 +429,7 @@ function render(won=false){
    '<button class="primary">Проверить</button></div></form><div class="bad" id="checkNote" role="status"></div>'+(player.reviews?'':helpButton))
  const tabs='<div class="tabs'+(player.lesson?' assigned':'')+'">'+row(0,player.required)+'</div>'+
     (state.more.length?'<div class="tabs more"><span>Добавка</span>'+row(player.required,player.set.length)+'</div>':'')
- game.innerHTML='<div class="row"><strong>'+esc(player.name)+(player.group?'<small>'+esc(player.alone?'Адаптация':groupLabel(player.group))+'</small>':'')+'</strong><span class="links"><button class="link" id="openCalendar">Прогнозы на ЕГЭ</button><button class="link" id="leave">На главную</button></span></div><button hidden id="pendingTask" class="link"></button>'+tabs+'<article class="card">'+body+'</article>'
+ game.innerHTML='<div class="row"><strong>'+esc(player.name)+(player.group?'<small>'+esc(player.alone?'Адаптация':groupLabel(player.group))+'</small>':'')+'</strong><span class="links"><button class="link" id="openCalendar">Прогнозы на ЕГЭ</button><a class="link" id="openRoulette" href="roulette.html" target="_blank" rel="opener">Рулетка</a><button class="link" id="leave">На главную</button></span></div><button hidden id="pendingTask" class="link"></button>'+tabs+'<article class="card">'+body+'</article>'
  addGroveLink('.links')
  studio.bind(won)
  $('#watchFireworks').onclick=watchFireworks

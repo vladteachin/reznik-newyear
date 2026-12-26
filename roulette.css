@@ -5,7 +5,7 @@ main{
  flex:1;width:88%;max-width:1320px;margin:0 auto;padding:0 0 3vh;
  display:grid;grid-template-columns:auto minmax(320px,440px);align-items:center;justify-content:center;gap:clamp(36px,6vw,100px)
 }
-.table{width:min(50vw,calc((100dvh - 130px)/.93),740px);perspective:1500px}
+.table{width:min(50vw,calc((100dvh - 146px)/.93),740px);perspective:1500px}
 .wheel{position:relative;aspect-ratio:1;transform:rotateX(24deg);margin-block:-5% -1%}
 .wheel svg{position:absolute;inset:0;width:100%;height:100%;stroke:none;overflow:visible}
 #bowl{filter:drop-shadow(0 26px 30px #020814d9)}
@@ -16,15 +16,35 @@ main{
 #shade{fill:#0009}
 #hub{position:absolute;inset:38%;border-radius:50%}
 .side{position:relative;z-index:1}
-.side h1{font-size:clamp(42px,4.6vw,72px);letter-spacing:-.04em;margin:0 0 clamp(16px,3vh,30px)}
-#result{min-height:270px;margin-top:clamp(20px,3.6vh,36px)}
+.side h1{font-size:clamp(42px,4.6vw,72px);letter-spacing:-.04em;margin:0 0 clamp(14px,2.6vh,28px)}
+#result{min-height:clamp(180px,29vh,215px);margin-top:clamp(16px,3vh,30px)}
 #result .number{font:400 clamp(30px,2.7vw,40px)/1.12 Georgia,'Times New Roman',serif;color:var(--gold);text-wrap:balance}
 #result .topic{margin-top:8px;font-weight:620;font-size:18px}
 #result .fact{margin-top:16px;font-size:clamp(17px,1.35vw,20px);line-height:1.55;color:#e8f1ff;text-wrap:pretty}
 #spin{max-width:300px}
 #spin:disabled,#hub:disabled{cursor:default}
 #spin:disabled{filter:saturate(.45) brightness(.78);transform:none}
+#bets{margin-top:clamp(14px,2.4vh,26px)}
+#bets h2{font:640 17px/1.35 Inter,Arial,sans-serif;text-wrap:balance}
+.felt{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-top:11px;padding:3px;border-radius:14px;background:#e6c078;box-shadow:0 10px 26px #020a1c80}
+.felt button{position:relative;height:clamp(66px,10.5vh,84px);display:flex;flex-direction:column;justify-content:center;padding:0 18px;text-align:left;background:radial-gradient(circle at 50% 0,#1c7a56,#0e4c36);overflow:hidden}
+.felt button:first-child{border-radius:11px 0 0 11px}
+.felt button:last-child{border-radius:0 11px 11px 0}
+.felt button:hover{color:inherit;background:radial-gradient(circle at 50% 0,#239067,#115c42)}
+.felt button:active{transform:none}
+.felt b{font:400 27px/1.1 Georgia,'Times New Roman',serif}
+.felt .share{font-weight:620;font-size:16px;font-variant-numeric:tabular-nums;color:#ffe3a1}
+.felt .share:empty{display:none}
+.chip{
+ position:absolute;right:16px;top:50%;width:46px;height:46px;margin-top:-23px;border-radius:50%;opacity:0;
+ background:radial-gradient(circle,#b3202f 0 36%,#fff6e2 37% 43%,transparent 44%),repeating-conic-gradient(from -15deg,#fff6e2 0 30deg,#b3202f 0 60deg);
+ box-shadow:0 5px 9px #0009,inset 0 0 0 1px #0004
+}
+.felt [aria-pressed=true] .chip{opacity:1}
+#betNote{margin-top:9px;font-size:14px;color:#c9dbef}
 @media(prefers-reduced-motion:no-preference){
+ .felt .thrown .chip{animation:throw .45s cubic-bezier(.2,.8,.3,1)}
+ @keyframes throw{from{opacity:0;transform:translate(30px,-60px) rotate(-200deg) scale(1.5)}}
  #result.shown>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) backwards}
  #result.shown>:nth-child(2){animation-delay:.08s}
  #result.shown>:nth-child(3){animation-delay:.16s}
