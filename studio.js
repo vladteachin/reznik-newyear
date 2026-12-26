@@ -4,11 +4,11 @@ const studio=(()=>{
  const unlock=[1,1,5,6,7],rewardTab=[0,1,1,1,1,2,3,4]
  const costumes=['Красный шарф','Ушанка','Цилиндр']
  const topper=['Золотая звезда','Рубиновая звезда','Ледяная звезда','Снежинка']
- let tab=0,index=0,drag=null,feedback='',backScroll=0,preview=false
+ let tab=0,index=0,drag=null,feedback='',backScroll=0,preview=false,party=false
  const d=()=>state.decor
  const count=()=>availableToys()
  // Последняя задача по-прежнему даёт награду. Примерить её можно на шаг раньше.
- const fitting=()=>!preview&&!!player?.lesson&&stars(state)>=player.goal-1&&stars(state)<player.goal
+ const fitting=()=>!preview&&!state.party&&!!player?.lesson&&stars(state)>=player.goal-1&&stars(state)<player.goal
  const lockedTab=i=>rank()<unlock[i]&&!(i===4&&fitting())
  const target=i=>i===4&&player?.lesson?player.goal-1:unlock[i]===1?1:Math.ceil(unlock[i]*(player?.goal||state.solved.length)/7)
  const current=()=>d().items[index]
@@ -113,11 +113,11 @@ const studio=(()=>{
   if(panel.hidden)return
   const focus=document.activeElement
   const id=panel.contains(focus)&&focus.dataset.do?'[data-do="'+focus.dataset.do+'"][data-val="'+focus.dataset.val+'"]':null
-  const exit=preview?(teacher.keys?'В админку':'На главную'):rank()===7?'Назад':'К задачам'
+  const exit=preview?(teacher.keys?'В админку':'На главную'):rank()===7&&!party?'Назад':'К задачам'
   panel.innerHTML='<div class="row"><h2>Ёлка</h2><button class="link" data-do="close">'+exit+'</button></div>'+
    sectionButtons()+'<div class="workbench">'+content()+actions()+'</div>'+
    (preview?'<div class="row preview-footer"><button class="link" data-do="finale">Посмотреть финал</button><button class="link" data-do="reset">Начать заново</button></div>':
-   '<button class="primary" data-do="close">Готово</button>')
+   party?'<button class="primary" data-do="celebrate">Встретить Новый год</button>':'<button class="primary" data-do="close">Готово</button>')
   if(id)panel.querySelector(id)?.focus({preventScroll:true})
   winter.show(rank(),d(),true)
   if(feedback)document.querySelector('#announce').textContent=feedback
@@ -135,6 +135,29 @@ const studio=(()=>{
   document.body.classList.add('playing')
   open(0,1)
  }
+ // Наряжаем ёлку вместе и сразу переходим к поздравлению, сколько бы задач ни было решено.
+ function celebration(){
+  state.party=true;persist()
+  party=true
+  open(7,1)
+ }
+ async function finish(){
+  const p=player
+  if(p.finishing)return
+  decor.fill(state,count())
+  if(d().snowAt===null)d().snowAt=1
+  d().lights=true
+  persist();close()
+  p.finishing=true
+  try{
+   chime(7)
+   await show.tree()
+   if(player!==p)return
+   // После поздравления возвращаемся к той же нерешённой задаче.
+   if(!isDone(state,state.current)&&!isReviewed(state,state.current))replayPlace={index:state.current,scroll:[]}
+   celebrate()
+  }finally{p.finishing=false}
+ }
  function open(n,section=rewardTab[n]){
   selectedGift=null
   backScroll=scrollY
@@ -147,6 +170,7 @@ const studio=(()=>{
  }
  function close(){
   cancel()
+  party=false
   if(preview){location.replace(teacher.keys?'admin':location.pathname);return}
   panel.hidden=true;layer.hidden=true;layer.replaceChildren()
   document.body.classList.remove('editing')
@@ -174,11 +198,12 @@ const studio=(()=>{
   tools.className='tree-actions'
   tools.innerHTML='<button id="decorate" type="button"></button>'+
    (fitting()?'<button id="chooseTop" type="button"></button>':'')+
-   '<button type="button" id="watchFireworks" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v5m0 7v2M3 11h5m8 0h5M5 4l4 4m6 0 4-4M5 18l4-4m6 0 4 4m-7 1v3"/></svg>Посмотреть салют</button>'
+   '<button type="button" id="party">Идём готовиться к Новому году</button><button type="button" id="watchFireworks" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v5m0 7v2M3 11h5m8 0h5M5 4l4 4m6 0 4-4M5 18l4-4m6 0 4 4m-7 1v3"/></svg>Посмотреть салют</button>'
   game.querySelector('.tabs').before(tools)
   const btn=tools.querySelector('#decorate')
   if(won)btn.className='reward'
   btn.onclick=()=>open(n)
+  tools.querySelector('#party').onclick=celebration
   if(fitting())tools.querySelector('#chooseTop').onclick=()=>open(n,4)
   refresh()
  }
@@ -238,6 +263,7 @@ const studio=(()=>{
  function change(action,value){
   feedback=''
   const v=Number(value)
+  if(action==='celebrate')return finish()
   if(action==='reset'&&preview)return tryAll()
   if(action==='finale'&&preview){
    panel.hidden=true;layer.hidden=true;layer.replaceChildren()

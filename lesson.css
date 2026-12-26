@@ -12,7 +12,8 @@
 #game .tree-actions button:hover{background:#234666;border-color:#ffe2a3}
 #game .tree-actions #decorate{color:#ffe1a0;border-color:#ffdb8973}
 #game .tree-actions #chooseTop{color:#162537;background:linear-gradient(105deg,#ffedba,#ffcf78);border-color:#ffe4a3;padding-block:6px;--size:29px}
-#game .tree-actions #chooseTop:hover{background:#ffe5a7}
+#game .tree-actions #chooseTop:hover,#game .tree-actions #party:hover{background:#ffe5a7}
+#game .tree-actions #party{color:#162537;background:linear-gradient(105deg,#ffedba,#ffcf78);border-color:#ffe4a3}
 #game .tree-actions #watchFireworks svg{width:20px;height:20px;color:var(--gold)}
 .tree-actions #decorate strong{display:grid;place-items:center;min-width:22px;min-height:22px;padding:2px 6px}
 @media(prefers-reduced-motion:no-preference){
@@ -159,6 +160,8 @@
  #game .tree-actions{position:sticky;top:0;z-index:1;margin-top:8px;padding:4px 0;gap:6px;background:#071730}
  #game .tree-actions button{font-size:13px;min-height:37px;padding:7px 10px;gap:5px;border-radius:11px}
  #game .tree-actions #chooseTop{--size:23px}
+ #game .tree-actions{flex-wrap:nowrap}
+ #game .tree-actions button{font-size:12.5px;padding-inline:8px;line-height:1.2}
  #game .tree-actions #watchFireworks svg{width:16px;height:16px}
  #game #code{min-height:74px;height:105px}
  #game .card form{margin-top:14px}

@@ -276,7 +276,7 @@ dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border
 <div id="peek" hidden></div>
 <dialog id="work"><button id="shut" class="round" aria-label="Закрыть">×</button><div id="tries"></div></dialog>
 <script src="decor.js?v=43"></script><script src="tree-painter.js?v=44"></script><script src="clearing.js?v=46"></script>
-<script src="tasks.js?v=50"></script><script nonce="NONCE_VALUE">
+<script src="tasks.js?v=51"></script><script nonce="NONCE_VALUE">
 // Вариант преподавателя (9) в таблицах учеников не нужен.
 levels.splice(0,levels.length,...levels.filter(l=>l.variant<9))
 const expires=EXPIRES_MS,$=q=>document.querySelector(q)
