@@ -5,7 +5,7 @@ import {once} from 'node:events'
 import {randomUUID} from 'node:crypto'
 import {createServer} from 'node:net'
 import {fileURLToPath} from 'node:url'
-export function localServer(verified) {
+export function localServer(verified,automatic=false) {
  let child,url,cookie
  const device=randomUUID()
  const request=async (path,options={})=>fetch(url+path,options)
@@ -18,7 +18,7 @@ export function localServer(verified) {
   await once(listener,'listening')
   const port=listener.address().port
   listener.close()
-  child=spawn(process.execPath,[fileURLToPath(new URL('./serve.mjs',import.meta.url)),String(port),'память'],{stdio:['ignore','pipe','inherit'],env:{...process.env,NY_DEMO_GROUPS:verified?'1':'0',NY_CLEARING_ENABLED:'1'}})
+  child=spawn(process.execPath,[fileURLToPath(new URL('./serve.mjs',import.meta.url)),String(port),'память'],{stdio:['ignore','pipe','inherit'],env:{...process.env,NY_DEMO_GROUPS:verified?'1':'0',NY_ROSTER_ENABLED:automatic?'1':'0',NY_CLEARING_ENABLED:'1'}})
   await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('server exited')})])
   url='http://127.0.0.1:'+port
   const r=await request('/admin',{method:'POST',redirect:'manual',body:new URLSearchParams({password:'test-local-only'})})

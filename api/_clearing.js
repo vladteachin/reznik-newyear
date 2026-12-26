@@ -35,7 +35,9 @@ function verifiedGroup(sid,pass,scope) {
 }
 async function access(sid,group,verified) {
   if (!await ready()) return {};
-  return {treePass:issue(sid,group,'tree'),pass:verified ? issue(sid,group,'visit') : undefined};
+  // Имя определяет поляну, но не подтверждает личность. Без кода видны только ёлки.
+  return {treePass:issue(sid,group,'tree'),pass:verified ? issue(sid,group,'visit') : undefined,
+    viewPass:groups.automatic() ? issue(sid,group,'view') : undefined};
 }
 // Код меняется в полночь по Екатеринбургу. Его получает только кабинет.
 function groupCode(group) {
@@ -71,16 +73,23 @@ async function read(group) {
   for (const row of rows) {
     if (!Array.isArray(row.solved) || (!row.lesson && !groups.demo())) continue;
     // Те же пороги, что и у личной ёлки. Учитываем только подтверждённые решения из базы.
-    const n = row.solved.length;
+    const n = row.rank;
     const rank = row.lesson ? (n ? Math.max(1,Math.min(7,Math.floor(7*n/goal))) : 0) : row.rank;
     if (!between(rank,8)) continue;
-    const count = row.lesson && n < goal ? Math.min(13,Math.round(14*n/goal)) : amounts[rank];
+    const count = row.lesson && n < goal ? (n ? Math.min(13,Math.max(1,Math.round(14*n/goal))) : 0) : amounts[rank];
     const design = clean(row.design,rank,count);
     if (design) trees.push({name:row.name,solved:row.solved,rank,design});
   }
   return {trees};
 }
 async function student(b,send) {
+  if (b.a === 'clearing' && groups.automatic()) {
+    const view = verifiedGroup(b.sid,b.pass,'view');
+    if (view) {
+      const {trees} = await read(view);
+      return send(200,{trees:trees.map(({rank,design})=>({rank,design}))});
+    }
+  }
   const group = verifiedGroup(b.sid,b.pass,b.a === 'clearing' ? 'visit' : 'tree');
   if (!group) return send(403,{error:'verify'});
   if (b.a === 'joinClearing') {

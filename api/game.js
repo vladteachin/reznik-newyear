@@ -15,8 +15,7 @@ const actions = {
 };
 // Несколько учеников могут работать за одним компьютером в школе.
 // Номер группы отделяет тёзок, в том числе тех, у кого в журнале нет фамилии.
-function studentId(device, name) {
-  const identity = name.toLowerCase().replaceAll('ё','е');
+function studentId(device, identity) {
   const bytes = createHmac('sha256',process.env.NY_SERVER_KEY)
     .update('ny-student-v1\0'+device+'\0'+identity).digest().subarray(0,16);
   bytes[6] = (bytes[6] & 15) | 128;
@@ -41,8 +40,24 @@ async function login(req, b, send) {
   const input = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g,' ').replace(/[‐‑–—]/g,'-').replace(/[’ʼ]/g,"'") : '';
   if (input.length > 80 || !/^\p{L}[\p{L}'-]{1,29}( \p{L}[\p{L}'-]{0,29}){0,3}$/u.test(input))
     return send(400, {error:'invalid'});
-  const group = groups.normalize(b.group);
-  if (!group) return send(400,{error:'need_group'});
+  const automatic = groups.automatic();
+  let group, name = input, ref;
+  if (automatic) {
+    // Группа из запроса, URL или старой вкладки не участвует в поиске.
+    if (!input.includes(' ')) return send(400,{error:'invalid'});
+    let match;
+    try { match = await rpc('ny_roster_match',{p_input:input}); }
+    catch { return send(503,{error:'roster_offline'}); }
+    if (match?.error === 'missing' || match?.error === 'ambiguous')
+      return send(400,{error:match.error});
+    if (typeof match?.ref !== 'string' || !match.ref || !groups.goal(match.group) ||
+        typeof match.name !== 'string' || !/^\p{L}[\p{L}'’ʼ‐‑–—-]{1,29} \p{L}[\p{L}'’ʼ‐‑–—-]{0,29}$/u.test(match.name))
+      return send(503,{error:'roster_offline'});
+    ({group,name,ref} = match);
+  } else {
+    group = groups.normalize(b.group);
+    if (!group) return send(400,{error:'need_group'});
+  }
   const variant = groups.variant(group);
   if (!globalThis.nyRpc) {
     if (!input.includes(' ')) return send(400,{error:'invalid'});
@@ -57,8 +72,8 @@ async function login(req, b, send) {
     }
   }
   try {
-    let name = input, verified = false;
-    if (groups.demo()) {
+    let verified = false;
+    if (!automatic && groups.demo()) {
       const match = await globalThis.nyGroups({action:'find',name:input,hint:group});
       if (['need_name','ambiguous','missing','invalid'].includes(match.error)) return send(400,{error:match.error});
       if (!match.name || match.group !== group) return send(400,{error:'missing'});
@@ -66,7 +81,9 @@ async function login(req, b, send) {
       verified = true;
     }
     const single = !name.includes(' ');
-    const sid = studentId(b.sid, name+'#'+group);
+    // Внешний идентификатор остаётся на сервере. Совпадение имени не открывает
+    // чужой прогресс с другого устройства или старый вход с ручным выбором.
+    const sid = studentId(b.sid, automatic ? 'roster\0'+ref+'\0'+group : name.toLowerCase().replaceAll('ё','е')+'#'+group);
     // В действующей базе два обязательных слова. Прочерк означает отсутствие фамилии.
     const {solved,missed,revealed,finalSeen} = await rpc('ny_hello',{p_sid:sid,p_name:single ? name+' —' : name,p_group:group});
     if (!Array.isArray(solved)) throw Error();
@@ -89,6 +106,8 @@ module.exports = async function game(req, res) {
   const send = (status, data) => { res.statusCode = status; res.end(JSON.stringify(data)); };
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  if (req.method === 'GET' && new URL(req.url,'http://x').searchParams.has('entry'))
+    return send(200,{automatic:groups.automatic()});
   if (req.method === 'GET' && new URL(req.url,'http://x').searchParams.has('ready')) {
     const ready = await rpc.ready();
     return send(ready ? 200 : 503,{ready});

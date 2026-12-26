@@ -9,4 +9,6 @@ function normalize(value) {
 }
 // Вымышленные ученики доступны только в локальной демонстрации поляны.
 const demo = () => !process.env.VERCEL && typeof globalThis.nyGroups === 'function';
-module.exports = {normalize,variant,goal:group=>goals.get(group),demo};
+// Флаг включает Влад после первой полной синхронизации списка.
+const automatic = () => process.env.NY_ROSTER_ENABLED === '1';
+module.exports = {normalize,variant,goal:group=>goals.get(group),demo,automatic};

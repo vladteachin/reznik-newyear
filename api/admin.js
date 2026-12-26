@@ -4,6 +4,20 @@ const derive = require('node:util').promisify(pbkdf2);
 const ttl = 8 * 60 * 60;
 const rpc = require('./_rpc.js');
 const clearing = require('./_clearing.js');
+const groups = require('./_groups.js');
+
+async function rosterLabel() {
+  if (!groups.automatic()) return 'Группу выбирает ученик';
+  try {
+    const status = await rpc('ny_roster_status',{});
+    if (status?.updated && Number.isInteger(status.groups) && status.groups>0 && status.groups<=8) {
+      const updated = new Date(status.updated).toLocaleString('ru-RU',{
+        day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Yekaterinburg'});
+      return 'Вход по имени · Групп в списке '+status.groups+' из 8 · Обновлено '+updated+' (Екб)';
+    }
+  } catch {}
+  return 'Вход по имени приостановлен. Проверьте загрузку списка групп.';
+}
 const clientIp = require('./_ip.js');
 const cookie = '__Host-hnc-teacher';
 const cookieFlags = '; Path=/; HttpOnly; Secure; SameSite=Strict';
@@ -138,7 +152,8 @@ module.exports = async function admin(req,res) {
       return res.end('{"error":"offline"}');
     }
   }
-  return page(200,dashboard.replace('EXPIRES_MS',String(expiry)).replace('GROVE_ACTION',await clearing.ready() ? '<button id="openGrove" class="grove-action secondary">Поляны групп</button>' : '<button class="grove-action secondary" disabled title="Поляны появятся после настройки базы игры">Поляны групп</button>'));
+  const [roster,groveReady]=await Promise.all([rosterLabel(),clearing.ready()]);
+  return page(200,dashboard.replace('EXPIRES_MS',String(expiry)).replace('ROSTER_LABEL',roster).replace('GROVE_ACTION',groveReady ? '<button id="openGrove" class="grove-action secondary">Поляны групп</button>' : '<button class="grove-action secondary" disabled title="Поляны появятся после настройки базы игры">Поляны групп</button>'));
 };
 
 
@@ -213,6 +228,7 @@ h1{font-size:clamp(34px,4vw,56px);margin:0 0 6px}h2{font-size:22px;margin:34px 0
 .final-buttons{margin-top:24px}
 #confirmFinal{width:auto;padding:8px 18px;min-height:44px}
 @media(max-width:820px){.final-control{justify-items:start}#finalPrompt{padding:20px}}
+.roster-status{margin-top:5px;color:var(--muted);font-size:13px;line-height:1.55}
 #total{color:var(--gold);min-height:1.5em}#total.lost{color:#ffbaa8}
 #filters{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}
 #filters>*{height:46px;width:auto;flex:1;min-width:150px}#filters select{background:#112948}
@@ -237,10 +253,10 @@ dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border
 #peek{position:fixed;z-index:5;width:min(560px,92vw);max-height:46vh;overflow:hidden;pointer-events:none;padding:12px 14px;border-radius:14px;background:#061226;border:1px solid var(--line);box-shadow:0 12px 34px #000a}
 #peek pre{margin:8px 0 0;font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre;overflow:hidden;tab-size:4}
 #shut{position:absolute;right:18px;top:18px}
-</style><link rel="stylesheet" href="clearing.css?v=45"></head>
+</style><link rel="stylesheet" href="clearing.css?v=46"></head>
 <body><header><a href="./" class="brand">REZNIK <b>EDUCATION</b></a><nav>GROVE_ACTION<a href="./?teacher&my">Мой вариант</a><a id="testLink" href="./?teacher">Проверить игру</a><form method="post" action="admin"><button name="action" value="logout" class="secondary">Выйти</button></form></nav></header>
 <main><div class="final-tools">
- <div><h1>Аналитика</h1><div id="total" role="status">Загружаю…</div></div>
+ <div><h1>Аналитика</h1><div id="total" role="status">Загружаю…</div><div class="roster-status">ROSTER_LABEL</div></div>
  <div class="final-control">
   <button type="button" class="secondary" disabled id="showFinales" aria-describedby="finalStatus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3c0 6-2 8-8 9 6 1 8 3 8 9 1-6 3-8 8-9-5-1-7-3-8-9ZM19 2v6m-3-3h6m-2 12v4m-2-2h4"/></svg> Показать финалы</button>
   <div id="finalStatus" role="status">Проверяю доступность…</div>
@@ -258,7 +274,7 @@ dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border
 <div id="tables"></div><h2>Последние ответы</h2><ul id="feed"></ul></main>
 <div id="peek" hidden></div>
 <dialog id="work"><button id="shut" class="round" aria-label="Закрыть">×</button><div id="tries"></div></dialog>
-<script src="decor.js?v=43"></script><script src="tree-painter.js?v=44"></script><script src="clearing.js?v=45"></script>
+<script src="decor.js?v=43"></script><script src="tree-painter.js?v=44"></script><script src="clearing.js?v=46"></script>
 <script src="tasks.js?v=50"></script><script nonce="NONCE_VALUE">
 // Вариант преподавателя (9) в таблицах учеников не нужен.
 levels.splice(0,levels.length,...levels.filter(l=>l.variant<9))

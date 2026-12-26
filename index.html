@@ -9,9 +9,9 @@
 <link rel="stylesheet" href="style.css?v=48">
 <link rel="stylesheet" href="studio.css?v=43">
 <link rel="stylesheet" href="advent.css?v=49">
-<link rel="stylesheet" href="clearing.css?v=45">
+<link rel="stylesheet" href="clearing.css?v=46">
 <link rel="stylesheet" href="solution-card.css?v=6">
-<link rel="stylesheet" href="lesson.css?v=3">
+<link rel="stylesheet" href="lesson.css?v=4">
 <link rel="preload" href="art/tree.webp" as="image">
 <link rel="preload" href="art/village.webp" as="image">
 <script>
@@ -31,12 +31,12 @@ addEventListener('error',e=>{
 <script defer src="finale.js?v=44"></script>
 <script defer src="visits.js?v=43"></script>
 <script defer src="tree-painter.js?v=44"></script>
-<script defer src="clearing.js?v=45"></script>
+<script defer src="clearing.js?v=46"></script>
 <script defer src="winter.js?v=49"></script>
 <script defer src="studio.js?v=46"></script>
 <script defer src="solution-card.js?v=5"></script>
 <script defer src="answer-fields.js?v=1"></script>
-<script defer src="game.js?v=53"></script>
+<script defer src="game.js?v=54"></script>
 <script defer src="magic.js?v=44"></script>
 <script defer src="show.js?v=43"></script>
 </head>
@@ -52,11 +52,12 @@ addEventListener('error',e=>{
  <h1 lang="en" translate="no">Happy <em>New Code</em></h1>
  <form id="login">
  <label for="student">Имя и фамилия</label>
- <div class="field"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><input id="student" autocomplete="off" placeholder="Маша Иванова" aria-describedby="warning" maxlength="80" required></div>
+ <div class="field"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><input id="student" autocomplete="off" placeholder="Маша Иванова" aria-describedby="groupHelp warning" maxlength="80" required></div>
+ <div id="manualGroup" hidden>
  <label for="group" class="second">Группа</label>
  <div class="field group-picker">
   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.3"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.3 3.3 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6"/></svg>
-  <select id="group" autocomplete="off" required aria-describedby="groupHelp warning">
+  <select id="group" autocomplete="off" disabled required aria-describedby="groupHelp warning">
    <option value="" disabled selected>Выбери свою группу</option>
    <option value="1">Группа 1</option>
    <option value="2">Группа 2</option>
@@ -69,7 +70,8 @@ addEventListener('error',e=>{
   </select>
   <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
  </div>
- <p id="groupHelp">Если группы нет, выбери 7 или 8.</p>
+ </div>
+ <p id="groupHelp" aria-live="polite"></p>
  <div id="warning" role="alert"></div>
  <button class="primary" id="start">Наряжать ёлку</button>
  </form>

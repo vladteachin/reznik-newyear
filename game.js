@@ -178,31 +178,44 @@ const groupLabel=g=>'Группа '+g
 const groupField=$('#group')
 const groupNumber=value=>/^(?:(?:группа|гр\.?)\s*)?[№#]?\s*0?([1-8])$/iu.exec((value||'').trim())?.[1]||''
 groupField.value=groupNumber(store.get('reznik.ny27.group'))
+function configureEntry(automatic){
+ $('#manualGroup').hidden=automatic
+ groupField.disabled=automatic
+ $('#groupHelp').textContent=automatic?'Группу найдём по имени и фамилии.':'Если группы нет, выбери 7 или 8.'
+}
+// Загружаем только режим формы. Само имя отправляется один раз при входе.
+const entryMode=fetch('api/game?entry=1',{cache:'no-store',signal:AbortSignal.timeout(4500)})
+ .then(r=>r.ok?r.json():null).then(mode=>configureEntry(mode?.automatic!==false))
+ .catch(()=>configureEntry(true))
+
 const entryErrors={
  need_group:'Выбери свою группу.',
  invalid:'Введи имя и фамилию через пробел, например Маша Иванова.',
- missing:'В этой группе нет такого ученика. Проверь имя и номер группы.',
+ missing:'Не нашли тебя в списке. Проверь имя и фамилию или напиши преподавателю.',
+ roster_offline:'Не удалось проверить группу. Попробуй ещё раз через минуту или напиши преподавателю.',
  need_name:'Есть однофамильцы. Допиши своё имя после фамилии.',
- ambiguous:'Совпадают и фамилия, и имя. Введи ФИО полностью или обратись к преподавателю.',
+ ambiguous:'Нашли несколько совпадений. Введи фамилию, имя и отчество или обратись к преподавателю.',
  slow:'Много запросов. Подожди минуту и попробуй снова.',
  offline:'Не удалось войти. Проверь подключение и попробуй ещё раз.'
 }
-async function signIn(input,group){
+async function signIn(input,group,automatic=false){
  const button=$('#start'),warning=$('#warning')
  if(button.disabled)return
  clearEntryWarning()
  if(!validName(input)||!input.includes(' ')){warning.textContent=entryErrors.invalid;student.focus();return}
- if(!group){warning.textContent=entryErrors.need_group;groupField.focus();return}
- const expected=lessonFor(variantFor(group))
- if(!expected){showPending(group);return}
+ if(!automatic){
+  if(!group){warning.textContent=entryErrors.need_group;groupField.focus();return}
+  if(!lessonFor(variantFor(group))){showPending(group);return}
+ }
  button.disabled=student.readOnly=groupField.disabled=true
- button.textContent='Входим в игру…';warning.textContent=''
+ button.textContent=automatic?'Ищем твою группу…':'Входим в игру…';warning.textContent=''
  try{
-  const {solved,...result}=await api('hello',deviceId(),{name:input,group})
-  if(!result.sid||result.group!==group||!Array.isArray(solved))throw Error('offline')
+  const {solved,...result}=await api('hello',deviceId(),automatic?{name:input}:{name:input,group})
+  if(!result.sid||!/^[1-8]$/.test(result.group)||!Array.isArray(solved))throw Error('offline')
+  group=result.group
   const reviews=Array.isArray(result.revealed)&&Array.isArray(result.missed)
   const lesson=lessonFor(result.variant)
-  if(lesson!==expected){showPending(group);return}
+  if(!lesson||result.variant!==variantFor(group)){showPending(group);return}
   const profile={...result,input,reviews}
   const participant=makePlayer(profile,lesson.key)
   restore(participant,solved)
@@ -213,20 +226,25 @@ async function signIn(input,group){
   if(e.message==='pending'){showPending(group);return}
   warning.textContent=entryErrors[e.message]||entryErrors.offline
   if(e.message==='need_name'&&!student.value.endsWith(' '))student.value+=' '
-  if(e.message==='need_group')groupField.focus()
+  if(e.message==='need_group'){automatic=false;configureEntry(false);groupField.focus()}
   else student.focus()
  }finally{
-  button.disabled=student.readOnly=groupField.disabled=false;button.textContent='Наряжать ёлку'
+  button.disabled=student.readOnly=false;groupField.disabled=automatic;button.textContent='Наряжать ёлку'
  }
+}
+async function enterByName(input){
+ await entryMode
+ const automatic=$('#manualGroup').hidden
+ return signIn(input,automatic?'':groupNumber(groupField.value),automatic)
 }
 $('#login').onsubmit=e=>{
  e.preventDefault()
- signIn(student.value.trim().replace(/\s+/g,' '),groupNumber(groupField.value))
+ enterByName(student.value.trim().replace(/\s+/g,' '))
 }
 function showPending(group){
  const message=$('#warning')
  message.classList.add('pending')
- message.textContent=groupLabel(group)+': задания ещё готовятся.'
+ message.textContent=group?groupLabel(group)+' · Задания ещё готовятся.':'Задания твоей группы ещё готовятся.'
 }
 function clearEntryWarning(){
  $('#warning').classList.remove('pending')
@@ -506,7 +524,7 @@ else if(current&&!new URLSearchParams(location.search).has('teacher')){
  student.value=saved.name
  groupField.value=groupNumber(saved.group)
  groupField.onchange()
- signIn(saved.name,groupField.value)
+ enterByName(saved.name)
 }
 // Если браузер временно не может прочитать запись, не обнуляем текущий урок.
 setInterval(()=>{if(player&&!document.hidden){state=read(player,state);persist()}},20000)

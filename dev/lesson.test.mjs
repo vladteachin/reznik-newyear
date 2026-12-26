@@ -190,7 +190,7 @@ test('после входа сразу открывается назначенн
    }
  }
  const setup='\napi=login; deviceId=device;\n'
- const signIn=runInNewContext(read('../data.js')+setup+src.slice(src.indexOf('async function signIn'),src.indexOf("$('#login').onsubmit"))+'\nsignIn',context)
+ const signIn=runInNewContext(read('../data.js')+setup+src.slice(src.indexOf('async function signIn'),src.indexOf("async function enterByName"))+'\nsignIn',context)
  for(const [group,variant] of groupMap){
   opened=null
   await signIn('Пример Зимний',group)

@@ -114,10 +114,11 @@ const grove=(()=>{
   trees.forEach((tree,i)=>{
    let b=terrain.children[i]
    if(!b){b=treeButton();terrain.append(b)}
-   if(b.ownerName!==tree.name && focusTree===b)hideTip()
-   b.ownerName=tree.name
-   b.summary=tree.solved.length?(tree.solved.length===1?'Решено задание № ':'Решены задания № ')+tree.solved.join(', '):'Решённых заданий пока нет'
-   b.setAttribute('aria-label',tree.name+'. '+b.summary)
+   const title=tree.name||'Ёлка '+(i+1)
+   if(b.ownerName!==title && focusTree===b)hideTip()
+   b.ownerName=title
+   b.summary=!tree.solved?'Группа '+run.group:tree.solved.length?(tree.solved.length===1?'Решено задание № ':'Решены задания № ')+tree.solved.join(', '):'Решённых заданий пока нет'
+   b.setAttribute('aria-label',title+'. '+b.summary)
    const stamp=JSON.stringify([tree.rank,tree.design])
    if(b.stamp!==stamp){b.stamp=stamp;changed.push([b,tree])}
   })
@@ -141,12 +142,14 @@ const grove=(()=>{
    '<h2 id="grove-title">Поляна <em></em></h2><div class="grove-controls" hidden>'+
    '<div class="grove-groups" role="group" aria-label="Выбор группы"></div>'+
    '<button class="grove-code" type="button" aria-expanded="false" hidden>Показать код</button></div>'+
+   '<button type="button" class="grove-code" id="grove-names" hidden>Показать имена по коду</button>'+
    '<p class="grove-hint" hidden>Наведи курсор или нажми на ёлку</p></div>'+
    '<div class="grove-ground"><p class="grove-notice" hidden></p>'+
    '<form class="grove-access" hidden><label for="grove-key">Код группы</label>'+
    '<p>Попроси у преподавателя восемь цифр. Код нужен только для просмотра ёлок одногруппников.</p>'+
    '<input id="grove-key" inputmode="numeric" autocomplete="off" placeholder="0000 0000" maxlength="9" required>'+
-   '<div class="grove-error" role="alert"></div><button type="submit">Войти на поляну</button></form>'+
+   '<div class="grove-error" role="alert"></div><button type="submit">Войти на поляну</button>'+
+   '<button type="button" class="link" hidden>К ёлкам без имён</button></form>'+
    '<div class="grove-trees"></div></div>'+
    '<div class="grove-tip" hidden aria-hidden="true"><b></b><span></span></div>'
   document.body.append(dialog)
@@ -190,6 +193,9 @@ const grove=(()=>{
   terrain.replaceChildren();terrain.style.removeProperty('width')
   hideTip();hint.hidden=notice.hidden=accessForm.hidden=true
   tip.querySelector('b').textContent=tip.querySelector('span').textContent=''
+  const names=dialog.querySelector('#grove-names'),back=accessForm.querySelector('.link')
+  names.hidden=back.hidden=true
+  names.onclick=back.onclick=null
   accessForm.onsubmit=null;accessForm.reset()
   accessForm.querySelector('.grove-error').textContent=''
   dialog.scrollTop=0
@@ -262,17 +268,36 @@ const grove=(()=>{
   const key='ny-grove.'+p.id
   function visit(pass){
    clearScene()
+   const limited=pass===p.viewPass
+   const names=dialog.querySelector('#grove-names')
+   names.hidden=!limited
+   if(limited)names.onclick=join
    const first=sync(p,state,true)
-   start({slot:pending.get(p.id),join,request:async()=>{
+   function expired(){
+    try{sessionStorage.removeItem(key)}catch{}
+    if(!limited&&p.viewPass)return visit(p.viewPass)
+    if(!limited)return join()
+    notice.hidden=false
+    notice.textContent='Войди в игру заново, чтобы обновить поляну.'
+    report('Время просмотра истекло',true)
+   }
+   start({slot:pending.get(p.id),group:p.group,join:expired,request:async()=>{
     await first
     return api('clearing',p.sid,{pass})
    }})
   }
   function join(){
+   clearScene()
    try{sessionStorage.removeItem(key)}catch{}
    const session=run={}
    const input=accessForm.querySelector('input'),error=accessForm.querySelector('.grove-error')
-   const button=accessForm.querySelector('button')
+   const button=accessForm.querySelector('[type=submit]'),back=accessForm.querySelector('.link')
+   back.hidden=!p.viewPass
+   back.onclick=()=>visit(p.viewPass)
+   button.textContent=p.viewPass?'Показать имена':'Войти на поляну'
+   accessForm.querySelector('p').textContent=p.viewPass?
+    'Чтобы увидеть имена и решённые задания, введи восемь цифр от преподавателя.':
+    'Попроси у преподавателя восемь цифр. Код нужен только для просмотра ёлок одногруппников.'
    report('Вход по коду группы')
    accessForm.hidden=false;button.disabled=false;input.focus()
    accessForm.onsubmit=async e=>{
@@ -297,7 +322,7 @@ const grove=(()=>{
   }
   let pass=p.pass
   if(!pass)try{pass=sessionStorage.getItem(key)}catch{}
-  if(pass)visit(pass)
+  if(pass||p.viewPass)visit(pass||p.viewPass)
   else join()
  }
  async function teacherTrees(group){

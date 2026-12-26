@@ -58,6 +58,7 @@ body.in-grove{overflow:hidden}
  height:48px;width:100%;border:0;border-radius:12px;background:linear-gradient(110deg,#ffe5a7,#ffc865);
  color:#10203a;font:650 16px Inter,Arial,sans-serif;cursor:pointer
 }
+#grove .grove-access .link{margin:8px 0 -12px;background:none;color:#edf6ff;font-size:14px}
 #grove .grove-access button:disabled{opacity:.7;cursor:progress}
 #grove .grove-ground{
  flex:1 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;

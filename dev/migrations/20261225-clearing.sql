@@ -53,13 +53,16 @@ begin
       from public.ny_trees f join public.ny_students s on s.sid=f.sid and s.grp=f.grp
       where f.grp=p_group and f.changed_at>now()-interval '24 hours'
     ), wins as (
-      select distinct a.sid,t.id,t.level,t.pos,t.num
+      select distinct a.sid,t.id,t.level,t.pos,t.num,
+        case when t.level=lesson and exists(
+          select 1 from public.ny_attempts m where m.sid=a.sid and m.task=a.task and not m.ok
+        ) then 0.5 else 1 end as stars
       from public.ny_attempts a join public.ny_tasks t on t.id=a.task
       where a.ok and a.sid in (select sid from recent)
         and ((t.level=lesson and t.id like pattern) or t.level in ('easy','mid','hard'))
     ), scored as (
       select r.*, r.level=lesson as current_lesson,
-        (select count(*) from wins w where w.sid=r.sid and w.level=r.level
+        (select coalesce(sum(w.stars),0) from wins w where w.sid=r.sid and w.level=r.level
           and (r.level=lesson or w.pos between 0 and 6)) as earned
       from recent r
     ), display as (

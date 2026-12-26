@@ -12,7 +12,9 @@ import {rows} from './build.mjs'
 import {demoGroups} from './demo-groups.mjs'
 const here=fileURLToPath(new URL('.',import.meta.url)),root=join(here,'..')
 const port=+process.argv[2]||8027,temp=process.argv[3]==='память'
-const groveDemo=temp&&process.argv[4]==='поляна'
+const rosterDemo=temp&&process.argv[4]==='список'
+const groveDemo=temp&&(process.argv[4]==='поляна'||rosterDemo)
+if(rosterDemo)process.env.NY_ROSTER_ENABLED='1'
 if(groveDemo){
  process.env.NY_CLEARING_ENABLED='1'
 }
@@ -25,6 +27,10 @@ await db.query("insert into ny_config values('server',$1) on conflict(key) do up
 for(const r of rows)await db.query('insert into ny_tasks(id,level,pos,num,title,answer,solution) values($1,$2,$3,$4,$5,$6,$7) on conflict(id) do update set level=excluded.level,pos=excluded.pos,num=excluded.num,title=excluded.title,answer=excluded.answer,solution=excluded.solution',[r.id,r.level,r.pos,r.num,r.title,r.answer,JSON.stringify(r.solution)])
 await db.query('delete from ny_tasks t where id<>all($1) and not exists(select 1 from ny_attempts a where a.task=t.id)',[rows.map(r=>r.id)])
 if(groveDemo)await (await import('./demo-clearing.mjs')).demoClearing(db)
+if(temp&&process.env.NY_ROSTER_ENABLED==='1'){
+ const {sampleRoster}=await import('./demo-groups.mjs')
+ await db.query('select ny_roster_replace($1,now())',[JSON.stringify(sampleRoster)])
+}
 globalThis.nyRpc=async(name,args)=>{
  const keys=['p_key',...Object.keys(args)]
  return (await db.query('select '+name+'('+keys.map((k,i)=>k+' => $'+(i+1)).join(',')+') r',[secret,...Object.values(args)])).rows[0].r

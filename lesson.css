@@ -1,3 +1,5 @@
+#groupHelp{margin:10px 0 0;color:#c9dbef;font-size:14px;line-height:1.45;text-align:left}
+#groupHelp:empty{display:none}
 /* На экране задач высота пейзажа не зависит от объёма задания. */
 .tree-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px}
 #game .tree-actions button{
