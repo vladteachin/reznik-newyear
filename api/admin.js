@@ -228,6 +228,7 @@ h1{font-size:clamp(34px,4vw,56px);margin:0 0 6px}h2{font-size:22px;margin:34px 0
 .final-buttons{margin-top:24px}
 #confirmFinal{width:auto;padding:8px 18px;min-height:44px}
 @media(max-width:820px){.final-control{justify-items:start}#finalPrompt{padding:20px}}
+@media(max-width:600px){header{flex-wrap:wrap;gap:8px 14px}header nav{width:100%;flex-wrap:wrap;gap:8px 16px;justify-content:space-between}header nav a{white-space:nowrap}}
 .roster-status{margin-top:5px;color:var(--muted);font-size:13px;line-height:1.55}
 #total{color:var(--gold);min-height:1.5em}#total.lost{color:#ffbaa8}
 #filters{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}
@@ -254,7 +255,7 @@ dialog{max-width:min(900px,94vw);width:100%}dialog pre{background:#061226;border
 #peek pre{margin:8px 0 0;font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre;overflow:hidden;tab-size:4}
 #shut{position:absolute;right:18px;top:18px}
 </style><link rel="stylesheet" href="clearing.css?v=46"></head>
-<body><header><a href="./" class="brand">REZNIK <b>EDUCATION</b></a><nav>GROVE_ACTION<a href="./?teacher&my">Мой вариант</a><a id="testLink" href="./?teacher">Проверить игру</a><form method="post" action="admin"><button name="action" value="logout" class="secondary">Выйти</button></form></nav></header>
+<body><header><a href="./" class="brand">REZNIK <b>EDUCATION</b></a><nav>GROVE_ACTION<a href="./?teacher&my">Мой вариант</a><a href="./?teacher&elka">Нарядить ёлку</a><a id="testLink" href="./?teacher">Проверить игру</a><form method="post" action="admin"><button name="action" value="logout" class="secondary">Выйти</button></form></nav></header>
 <main><div class="final-tools">
  <div><h1>Аналитика</h1><div id="total" role="status">Загружаю…</div><div class="roster-status">ROSTER_LABEL</div></div>
  <div class="final-control">
