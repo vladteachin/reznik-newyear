@@ -40,14 +40,38 @@ $c = curl_init($url);
 curl_setopt_array($c, [
   CURLOPT_CUSTOMREQUEST => $method, CURLOPT_NOBODY => $method === 'HEAD',
   CURLOPT_HTTPHEADER => $send, CURLOPT_RETURNTRANSFER => true,
-  CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 12, CURLOPT_ENCODING => '',
+  CURLOPT_CONNECTTIMEOUT_MS => 900, CURLOPT_TIMEOUT => 12, CURLOPT_ENCODING => '',
   CURLOPT_HEADERFUNCTION => function ($c, $line) use (&$back) { $back[] = trim($line); return strlen($line); },
 ]);
 if ($method === 'POST') curl_setopt($c, CURLOPT_POSTFIELDS, $body);
-$answer = curl_exec($c);
+// Часть адресов сервера из российских сетей не открывается, а DNS выдаёт их вперемешку.
+// Начинаем с адреса, который сработал в прошлый раз. К следующему переходим, только если
+// соединиться не удалось: запрос тогда ещё не ушёл, и повтор безопасен.
+$name = parse_url($base, PHP_URL_HOST);
+$file = dirname(__DIR__, 3) . '/newyear-ip.txt';
+$last = trim((string)@file_get_contents($file));
+$list = ['216.198.79.67', '64.29.17.3', '76.76.21.21', '66.33.60.34', '216.198.79.129', '64.29.17.65', '76.76.21.98', ''];
+if (filter_var($last, FILTER_VALIDATE_IP)) $list = array_unique([$last, ...$list]);
+$answer = false;
+$began = microtime(true);
+$tries = 0;
+foreach ($list as $ip) {
+  $tries++;
+  $back = [];
+  // Пустой адрес в конце списка означает обычный поиск через DNS.
+  curl_setopt($c, CURLOPT_RESOLVE, $ip ? [$name . ':443:' . $ip] : ['-' . $name . ':443']);
+  $answer = curl_exec($c);
+  if ($answer !== false) {
+    if ($ip && $ip !== $last) @file_put_contents($file, $ip, LOCK_EX);
+    break;
+  }
+  if (curl_getinfo($c, CURLINFO_APPCONNECT_TIME) > 0) break;
+}
 if ($answer === false) fail(503, 'offline');
 http_response_code(curl_getinfo($c, CURLINFO_RESPONSE_CODE));
 foreach ($back as $line)
   if (preg_match('/^(content-type|content-disposition|content-security-policy|cache-control|location|set-cookie|referrer-policy|x-content-type-options|x-frame-options|x-robots-tag|retry-after):/i', $line))
     header($line, false);
+// Видно в инструментах браузера: сколько ждали сервер игры и сколько адресов перебрали.
+header('Server-Timing: game;dur=' . round((microtime(true) - $began) * 1000) . ', tries;dur=' . $tries);
 echo $answer;
