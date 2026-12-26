@@ -121,7 +121,7 @@ async function ping(){
   await startIfReady(p)
  }catch{}
 }
-setInterval(ping,10000)
+setInterval(ping,15000)
 document.addEventListener('visibilitychange',()=>ping())
 const esc=v=>String(v).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')
 function updateReview(i,solved){

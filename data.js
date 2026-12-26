@@ -67,10 +67,20 @@ function deviceId(){
 }
 async function api(a,sid,data={},keepalive=false){
  if(teacher.keys)return teacher.reply(a,data)
- const r=await fetch('api/game',{method:'POST',keepalive,headers:{'Content-Type':'application/json'},body:JSON.stringify({a,sid,...data}),signal:AbortSignal.timeout(a==='hello'?20000:12000)})
- const out=await r.json()
- if(!r.ok)throw Error(out.error||'offline')
- return out
+ // Если хостинг перегружен, он отвечает страницей ошибки, и запрос до игры не доходит. Повторяем сами.
+ for(let left=a==='ping'?0:2;;left--){
+  let r,out
+  try{
+   r=await fetch('api/game',{method:'POST',keepalive,headers:{'Content-Type':'application/json'},body:JSON.stringify({a,sid,...data}),signal:AbortSignal.timeout(a==='hello'?20000:15000)})
+   out=await r.json()
+  }catch(e){
+   if(!left||e.name==='TimeoutError')throw e
+   await new Promise(done=>setTimeout(done,500+Math.random()*1000))
+   continue
+  }
+  if(!r.ok)throw Error(out.error||'offline')
+  return out
+ }
 }
 // Решено с первого раза — звезда, после ошибки — половина, открытый разбор — ноль. Финал учитывает и разборы.
 const starFor=(s,i)=>isDone(s,i)?(s.help?.[i]?.5:1):0
